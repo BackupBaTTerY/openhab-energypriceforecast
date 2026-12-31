@@ -127,12 +127,12 @@ It is the one of today until it is over, then the one of tomorrow.
 
 The best single hours of a day, for everything that may pause: a boiler, a car, a heat pump.
 
-| Channel      | Type                                         | Description                                          |
-|--------------|----------------------------------------------|------------------------------------------------------|
-| `active`     | Switch                                       | ON during each of the planned hours.                 |
-| `next-start` | DateTime                                     | When the next planned hour begins.                   |
-| `average`    | Number:EnergyPrice, Number:EmissionIntensity | Average of the planned hours.                        |
-| `saving`     | Number:Dimensionless                         | How far the planned hours lie below the day's average. |
+| Channel      | Type                                         | Description                                                                            |
+|--------------|----------------------------------------------|----------------------------------------------------------------------------------------|
+| `active`     | Switch                                       | ON during each of the planned hours.                                                   |
+| `next-start` | DateTime                                     | When the next planned hour begins.                                                     |
+| `average`    | Number:EnergyPrice, Number:EmissionIntensity | Average of the planned hours.                                                          |
+| `saving`     | Number:Dimensionless                         | How far the planned hours lie below the day's average. Negative for `expensive-hours`. |
 
 The plan stays put while the forecast changes, so a device gets the number of hours you asked for.
 Once all prices of the day are published, the hours still to come are picked once more.

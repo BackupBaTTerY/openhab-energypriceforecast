@@ -240,7 +240,7 @@
 	<channel-type id="saving">
 		<item-type unitHint="%">Number:Dimensionless</item-type>
 		<label>Below the Average</label>
-		<description>How far the planned hours lie below the average of the plan's period.</description>
+		<description>How far the planned hours lie below the average of the plan's period. Negative if they lie above it, as the most expensive hours do.</description>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
 
