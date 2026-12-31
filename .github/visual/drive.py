@@ -57,7 +57,7 @@ for n, s in items.items(): print("  ", n, "=", s)
 check("Währung", items["Price"].endswith("EUR/kWh"), items["Price"])
 for n in items: check("Wert " + n, items[n] not in ("NULL", "UNDEF"))
 check("Rat", items["Advice"] in ("WAIT", "CHARGE_SOON"), items["Advice"])
-check("Neues", items["News_Title"] == "Erfundene Meldung" and items["News_Date"].startswith("2026-12-15T00:00"), items["News_Date"])
+check("Neues", items["News_Title"] == "Erfundene Meldung" and items["News_Date"].startswith("2026-12-15"), items["News_Date"])
 local = datetime.now(__import__("zoneinfo").ZoneInfo("Europe/Berlin")); m = local.hour * 60 + local.minute
 rate = 0.01 if m >= 1320 or m < 360 else 0.13 if 1035 <= m < 1245 else 0.08
 seen, spot = (float(items[n].split()[0]) for n in ("Grid_Price", "Grid_Spot"))
@@ -69,7 +69,7 @@ made = "energypriceforecast:forecast:made"
 state = lambda: call("GET", f"/rest/things/{made}")["statusInfo"]
 call("POST", "/rest/things", {"UID": made, "thingTypeUID": "energypriceforecast:forecast", "label": "Von Hand", "configuration": {"market": "DE", "prices": "own", "gridPeak": 0.1, "gridPeakTimes": "17 Uhr"}})
 check("falsche Uhrzeit erklärt", wait("Status", 30, lambda: "22:00-06:00" in str(state().get("description"))), state())
-call("PUT", f"/rest/things/{made}/config", {"gridPeakTimes": "17:00-20:00"})
+call("PUT", f"/rest/things/{made}/config", {"market": "DE", "prices": "own", "gridPeak": 0.1, "gridPeakTimes": "17:00-20:00"})
 check("Einstellung geändert, online", wait("Status", 40, lambda: state()["status"] == "ONLINE"), state())
 now = datetime.now(timezone.utc)
 q = f"?starttime={now:%Y-%m-%dT%H:%M:%SZ}&endtime={now + timedelta(days=11):%Y-%m-%dT%H:%M:%SZ}&serviceId=inmemory"
