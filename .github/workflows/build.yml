@@ -69,7 +69,7 @@ jobs:
           docker cp conf/. openhab:/openhab/conf/
           docker start openhab
       - name: Check values and take pictures
-        run: python3 .github/visual/drive.py
+        run: python3 -u .github/visual/drive.py
       - name: Logs
         if: always()
         run: |

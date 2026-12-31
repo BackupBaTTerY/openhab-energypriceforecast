@@ -40,7 +40,6 @@ import org.openhab.core.library.types.DecimalType;
 import org.openhab.core.library.types.OnOffType;
 import org.openhab.core.library.types.QuantityType;
 import org.openhab.core.test.storage.VolatileStorage;
-import org.openhab.core.thing.Bridge;
 import org.openhab.core.thing.Channel;
 import org.openhab.core.thing.ChannelUID;
 import org.openhab.core.thing.Thing;
@@ -264,7 +263,7 @@ class EnergyPriceForecastHandlerTest {
         assertEquals(126, actions.getPrices().size());
         assertTrue(actions.cheapestPeriod(null, end, java.time.Duration.ofHours(4)).isEmpty());
         assertFalse(actions.greenestPeriod(now, end, java.time.Duration.ofHours(4)).isEmpty());
-        assertNotNull(actions.getThingHandler());
-        assertNull(mock(Bridge.class).getHandler());
+        assertEquals(best, EnergyPriceForecastActions.cheapestPeriod(actions, now, end, java.time.Duration.ofHours(4)));
+        assertEquals(126, EnergyPriceForecastActions.getPrices(actions).size());
     }
 }

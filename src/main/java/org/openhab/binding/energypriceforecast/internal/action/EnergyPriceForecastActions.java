@@ -23,6 +23,7 @@ import org.openhab.binding.energypriceforecast.internal.handler.EnergyPriceForec
 import org.openhab.binding.energypriceforecast.internal.model.PeriodFinder;
 import org.openhab.binding.energypriceforecast.internal.model.Slot;
 import org.openhab.binding.energypriceforecast.internal.model.Window;
+import org.openhab.core.automation.Visibility;
 import org.openhab.core.automation.annotation.ActionInput;
 import org.openhab.core.automation.annotation.ActionOutput;
 import org.openhab.core.automation.annotation.ActionOutputs;
@@ -72,14 +73,37 @@ public class EnergyPriceForecastActions implements ThingActions {
         return handler == null ? Map.of() : period(handler.getCo2(), earliestStart, latestEnd, duration);
     }
 
-    @RuleAction(label = "@text/action.prices.label", description = "@text/action.prices.description")
-    public @ActionOutput(name = "prices", type = "java.util.Map<java.time.Instant, java.math.BigDecimal>") Map<Instant, BigDecimal> getPrices() {
+    @RuleAction(label = "@text/action.prices.label", description = "@text/action.prices.description", visibility = Visibility.HIDDEN)
+    public @ActionOutput(name = "result", type = "java.util.Map<java.time.Instant, java.math.BigDecimal>") Map<Instant, BigDecimal> getPrices() {
         EnergyPriceForecastHandler handler = this.handler;
         Map<Instant, BigDecimal> prices = new TreeMap<>();
         if (handler != null) {
             handler.getPrices().forEach(slot -> prices.put(slot.start(), decimal(slot.value())));
         }
         return prices;
+    }
+
+    // Rules in openHAB's own rule language call these static twins.
+
+    public static Map<String, Object> cheapestPeriod(@Nullable ThingActions actions, @Nullable Instant earliestStart,
+            @Nullable Instant latestEnd, @Nullable Duration duration) {
+        return own(actions).cheapestPeriod(earliestStart, latestEnd, duration);
+    }
+
+    public static Map<String, Object> greenestPeriod(@Nullable ThingActions actions, @Nullable Instant earliestStart,
+            @Nullable Instant latestEnd, @Nullable Duration duration) {
+        return own(actions).greenestPeriod(earliestStart, latestEnd, duration);
+    }
+
+    public static Map<Instant, BigDecimal> getPrices(@Nullable ThingActions actions) {
+        return own(actions).getPrices();
+    }
+
+    private static EnergyPriceForecastActions own(@Nullable ThingActions actions) {
+        if (actions instanceof EnergyPriceForecastActions own) {
+            return own;
+        }
+        throw new IllegalArgumentException("Not the actions of an energypriceforecast Thing");
     }
 
     private Map<String, Object> period(List<Slot> slots, @Nullable Instant earliestStart, @Nullable Instant latestEnd,

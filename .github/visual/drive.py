@@ -36,8 +36,10 @@ def wait(what, seconds, f):
 TOKEN = None
 wait("REST", 240, lambda: call("GET", "/rest/"))
 def token():
-    console("openhab:users add admin test-only-in-ci administrator")
-    m = re.search(r"oh\.\w+\.\w+", console("openhab:users addApiToken admin check admin"))
+    made = console("openhab:users add admin test-only-in-ci administrator")
+    said = console(f"openhab:users addApiToken admin check{int(time.time())} admin")
+    m = re.search(r"oh\.\w+\.\w+", said)
+    if not m: print("Konsole:", made[-300:], "|", said[-300:])
     return m and m.group(0)
 TOKEN = wait("token", 90, token)
 print("openHAB", call("GET", "/rest/").get("runtimeInfo"))
@@ -50,6 +52,7 @@ check("fehlende Postleitzahl erklärt", "Postleitzahl" in str(things.get("unfini
 wait("Regel", 60, lambda: call("GET", "/rest/items/Rule_Result")["state"] != "NULL")
 items = {i["name"]: i["state"] for i in call("GET", "/rest/items")}
 for n, s in items.items(): print("  ", n, "=", s)
+check("Währung", items["Price"].endswith("EUR/kWh"), items["Price"])
 for n in items: check("Wert " + n, items[n] not in ("NULL", "UNDEF"))
 now = datetime.now(timezone.utc)
 q = f"?starttime={now:%Y-%m-%dT%H:%M:%SZ}&endtime={now + timedelta(days=11):%Y-%m-%dT%H:%M:%SZ}&serviceId=inmemory"
@@ -73,10 +76,10 @@ with sync_playwright() as p:
     b = p.chromium.launch(); c = b.new_context(viewport={"width": 1280, "height": 900}, locale="de-DE", timezone_id="Europe/Berlin"); g = c.new_page()
     def shot(n, full=False): g.wait_for_timeout(1500); g.screenshot(path=str(OUT / f"{n}.png"), full_page=full)
     try:
-        g.goto(OH + "/page/strompreis"); g.wait_for_timeout(9000); shot("1_diagramm")
-        g.goto(OH + "/auth?response_type=code&client_id=" + OH + "&redirect_uri=" + OH + "&scope=admin&state=x"); g.wait_for_timeout(1500)
+        g.goto(OH + "/"); g.wait_for_timeout(5000); shot("0_start")
         g.fill("input[name=username]", "admin"); g.fill("input[name=password]", "test-only-in-ci"); g.keyboard.press("Enter"); g.wait_for_timeout(6000)
         shot("2_nach_anmeldung")
+        g.goto(OH + "/page/strompreis"); g.wait_for_timeout(9000); shot("1_diagramm")
         g.goto(OH + "/settings/things/energypriceforecast:forecast:home"); g.wait_for_timeout(6000); shot("3_thing")
         g.get_by_text(re.compile("^(Channels|Kanäle)$")).first.click(); g.wait_for_timeout(2500); shot("4_kanaele")
         g.set_viewport_size({"width": 1280, "height": 2600}); shot("5_kanaele_lang")

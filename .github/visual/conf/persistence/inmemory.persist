@@ -1,2 +1,2 @@
-Strategies { default = forecast }
+Strategies { }
 Items { Price, Price_Low, Price_High, Price_Spot, CO2 : strategy = forecast, everyChange }
