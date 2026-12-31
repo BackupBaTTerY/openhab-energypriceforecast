@@ -1,0 +1,254 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<thing:thing-descriptions bindingId="energypriceforecast"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xmlns:thing="https://openhab.org/schemas/thing-description/v1.0.0"
+	xsi:schemaLocation="https://openhab.org/schemas/thing-description/v1.0.0 https://openhab.org/schemas/thing-description-1.0.0.xsd">
+
+	<channel-group-type id="price-group">
+		<label>Price</label>
+		<channels>
+			<channel id="current" typeId="price">
+				<label>Current Price</label>
+				<description>Price for now as chosen in the settings, and the series of all hours ahead.</description>
+			</channel>
+			<channel id="low" typeId="price">
+				<label>Price Range Low</label>
+				<description>80 % of the real prices are meant to lie between low and high. For a published price both are the price itself.</description>
+			</channel>
+			<channel id="high" typeId="price">
+				<label>Price Range High</label>
+				<description>Upper end of the range. Single price spikes can lie far above.</description>
+			</channel>
+			<channel id="spot" typeId="price">
+				<label>Exchange Price</label>
+				<description>Exchange price without taxes and fees, whatever the settings say.</description>
+			</channel>
+			<channel id="forecast" typeId="forecast">
+				<label>Is a Forecast</label>
+				<description>ON for hours whose price is a forecast, OFF for published prices.</description>
+			</channel>
+			<channel id="spike-possible" typeId="spike-possible"/>
+			<channel id="published-missing" typeId="published-missing"/>
+			<channel id="published-until" typeId="time">
+				<label>Published Until</label>
+				<description>End of the last published price.</description>
+			</channel>
+			<channel id="forecast-until" typeId="time">
+				<label>Forecast Until</label>
+				<description>End of the price series.</description>
+			</channel>
+			<channel id="event" typeId="event"/>
+		</channels>
+	</channel-group-type>
+
+	<channel-group-type id="co2-group">
+		<label>CO2</label>
+		<channels>
+			<channel id="current" typeId="co2">
+				<label>Current CO2 Intensity</label>
+				<description>CO2 of the grid for now, and the series of all hours ahead.</description>
+			</channel>
+		</channels>
+	</channel-group-type>
+
+	<channel-group-type id="combined-group">
+		<label>Price and CO2 Together</label>
+		<channels>
+			<channel id="score" typeId="score"/>
+		</channels>
+	</channel-group-type>
+
+	<channel-group-type id="quality-group">
+		<label>Forecast Quality</label>
+		<channels>
+			<channel id="mean-error" typeId="price-error">
+				<label>Mean Error</label>
+				<description>Average error per hour over the last 30 days.</description>
+			</channel>
+			<channel id="tomorrow-error" typeId="price-error">
+				<label>Mean Error One Day Ahead</label>
+				<description>Average error per hour for the first forecast day.</description>
+			</channel>
+			<channel id="cheaper-day" typeId="share">
+				<label>Cheaper Day Found</label>
+				<description>How often the forecast named the cheaper of two days.</description>
+			</channel>
+		</channels>
+	</channel-group-type>
+
+	<channel-group-type id="price-window-group">
+		<label>Window</label>
+		<channels>
+			<channel id="active" typeId="active">
+				<label>Running Now</label>
+				<description>ON while the window lasts.</description>
+			</channel>
+			<channel id="start" typeId="time">
+				<label>Start</label>
+			</channel>
+			<channel id="end" typeId="time">
+				<label>End</label>
+			</channel>
+			<channel id="average" typeId="price">
+				<label>Average Price</label>
+			</channel>
+			<channel id="remaining" typeId="remaining"/>
+		</channels>
+	</channel-group-type>
+
+	<channel-group-type id="price-plan-group">
+		<label>Hours</label>
+		<channels>
+			<channel id="active" typeId="active">
+				<label>Running Now</label>
+				<description>ON during each of the planned hours.</description>
+			</channel>
+			<channel id="next-start" typeId="time">
+				<label>Next Start</label>
+				<description>When the next planned hour begins.</description>
+			</channel>
+			<channel id="average" typeId="price">
+				<label>Average Price</label>
+				<description>Average of the planned hours.</description>
+			</channel>
+			<channel id="saving" typeId="saving"/>
+		</channels>
+	</channel-group-type>
+
+	<channel-group-type id="co2-window-group">
+		<label>Window</label>
+		<channels>
+			<channel id="active" typeId="active">
+				<label>Running Now</label>
+				<description>ON while the window lasts.</description>
+			</channel>
+			<channel id="start" typeId="time">
+				<label>Start</label>
+			</channel>
+			<channel id="end" typeId="time">
+				<label>End</label>
+			</channel>
+			<channel id="average" typeId="co2">
+				<label>Average CO2</label>
+			</channel>
+			<channel id="remaining" typeId="remaining"/>
+		</channels>
+	</channel-group-type>
+
+	<channel-group-type id="co2-plan-group">
+		<label>Hours</label>
+		<channels>
+			<channel id="active" typeId="active">
+				<label>Running Now</label>
+				<description>ON during each of the planned hours.</description>
+			</channel>
+			<channel id="next-start" typeId="time">
+				<label>Next Start</label>
+				<description>When the next planned hour begins.</description>
+			</channel>
+			<channel id="average" typeId="co2">
+				<label>Average CO2</label>
+				<description>Average of the planned hours.</description>
+			</channel>
+			<channel id="saving" typeId="saving"/>
+		</channels>
+	</channel-group-type>
+
+	<channel-type id="price">
+		<item-type>Number:EnergyPrice</item-type>
+		<label>Price</label>
+		<category>Price</category>
+		<state readOnly="true" pattern="%.4f %unit%"/>
+	</channel-type>
+
+	<channel-type id="price-error">
+		<item-type>Number:EnergyPrice</item-type>
+		<label>Price Error</label>
+		<category>Price</category>
+		<state readOnly="true" pattern="%.4f %unit%"/>
+	</channel-type>
+
+	<channel-type id="co2">
+		<item-type>Number:EmissionIntensity</item-type>
+		<label>CO2 Intensity</label>
+		<category>CarbonDioxide</category>
+		<state readOnly="true" pattern="%.0f %unit%"/>
+	</channel-type>
+
+	<channel-type id="time">
+		<item-type>DateTime</item-type>
+		<label>Time</label>
+		<category>Time</category>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="active">
+		<item-type>Switch</item-type>
+		<label>Running Now</label>
+		<category>Switch</category>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="forecast">
+		<item-type>Switch</item-type>
+		<label>Is a Forecast</label>
+		<category>Switch</category>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="remaining">
+		<item-type unitHint="min">Number:Time</item-type>
+		<label>Time Left</label>
+		<description>How long the window still lasts, 0 while it is not running.</description>
+		<category>Time</category>
+		<state readOnly="true" pattern="%.0f min"/>
+	</channel-type>
+
+	<channel-type id="saving">
+		<item-type unitHint="%">Number:Dimensionless</item-type>
+		<label>Below the Average</label>
+		<description>How far the planned hours lie below the average of the plan's period.</description>
+		<state readOnly="true" pattern="%.1f %unit%"/>
+	</channel-type>
+
+	<channel-type id="share">
+		<item-type unitHint="%">Number:Dimensionless</item-type>
+		<label>Share</label>
+		<state readOnly="true" pattern="%.0f %unit%"/>
+	</channel-type>
+
+	<channel-type id="score">
+		<item-type unitHint="%">Number:Dimensionless</item-type>
+		<label>How Good Is Now</label>
+		<description>Share of the next 24 hours that are worse than now, price and CO2 together. 100 % is best.</description>
+		<state readOnly="true" pattern="%.0f %unit%"/>
+	</channel-type>
+
+	<channel-type id="spike-possible">
+		<item-type>Switch</item-type>
+		<label>Price Spike Possible</label>
+		<description>ON if a price spike is possible in the hours ahead. Undefined in markets without this hint.</description>
+		<category>Alarm</category>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="published-missing" advanced="true">
+		<item-type>Switch</item-type>
+		<label>Published Price Missing</label>
+		<description>ON if the current price is a forecast because the published one is missing.</description>
+		<category>Error</category>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="event" advanced="true">
+		<kind>trigger</kind>
+		<label>Event</label>
+		<description>Triggered when the exchange has published new prices.</description>
+		<event>
+			<options>
+				<option value="DAY_AHEAD_AVAILABLE">New day-ahead prices are available</option>
+			</options>
+		</event>
+	</channel-type>
+
+</thing:thing-descriptions>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<addon:addon id="energypriceforecast" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xmlns:addon="https://openhab.org/schemas/addon/v1.0.0"
+	xsi:schemaLocation="https://openhab.org/schemas/addon/v1.0.0 https://openhab.org/schemas/addon-1.0.0.xsd">
+
+	<type>binding</type>
+	<name>Energy Price Forecast EU Binding</name>
+	<description>Electricity prices and CO2 of the grid for 41 European bidding zones: published day-ahead prices and a forecast up to nine days ahead.</description>
+	<connection>cloud</connection>
+	<countries>at,be,bg,ch,cz,de,dk,ee,es,fi,fr,gb,gr,hr,hu,ie,it,lt,lu,lv,nl,no,pl,pt,ro,se,si,sk</countries>
+
+</addon:addon>

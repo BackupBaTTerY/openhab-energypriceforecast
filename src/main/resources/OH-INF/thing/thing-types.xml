@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<thing:thing-descriptions bindingId="energypriceforecast"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xmlns:thing="https://openhab.org/schemas/thing-description/v1.0.0"
+	xsi:schemaLocation="https://openhab.org/schemas/thing-description/v1.0.0 https://openhab.org/schemas/thing-description-1.0.0.xsd">
+
+	<thing-type id="forecast">
+		<label>Electricity Price and CO2 Forecast</label>
+		<description>Published exchange prices, price forecast, CO2 of the grid and the best hours for one market.</description>
+		<category>WebService</category>
+
+		<channel-groups>
+			<channel-group id="price" typeId="price-group">
+				<label>Price</label>
+			</channel-group>
+			<channel-group id="co2" typeId="co2-group">
+				<label>CO2</label>
+			</channel-group>
+			<channel-group id="cheapest-window" typeId="price-window-group">
+				<label>Cheapest Window</label>
+				<description>The cheapest stretch without a break: today's until it is over, then tomorrow's.</description>
+			</channel-group>
+			<channel-group id="greenest-window" typeId="co2-window-group">
+				<label>Greenest Window</label>
+				<description>The stretch with the least CO2: today's until it is over, then tomorrow's.</description>
+			</channel-group>
+			<channel-group id="cheapest-hours" typeId="price-plan-group">
+				<label>Cheapest Hours</label>
+			</channel-group>
+			<channel-group id="expensive-hours" typeId="price-plan-group">
+				<label>Most Expensive Hours</label>
+			</channel-group>
+			<channel-group id="greenest-hours" typeId="co2-plan-group">
+				<label>Cleanest Hours</label>
+			</channel-group>
+			<channel-group id="combined" typeId="combined-group">
+				<label>Price and CO2 Together</label>
+			</channel-group>
+			<channel-group id="quality" typeId="quality-group">
+				<label>Forecast Quality</label>
+				<description>How well the forecast did lately, measured on the exchange price.</description>
+			</channel-group>
+		</channel-groups>
+
+		<config-description>
+			<parameter-group name="forecast">
+				<label>Forecast</label>
+			</parameter-group>
+			<parameter-group name="tariff">
+				<label>Your Tariff</label>
+			</parameter-group>
+			<parameter-group name="plans">
+				<label>Windows and Plans</label>
+			</parameter-group>
+			<parameter name="market" type="text" groupName="forecast" required="true">
+				<label>Market</label>
+				<description>Country or bidding zone the prices are for.</description>
+				<options>
+					<option value="AT">Austria</option>
+					<option value="BE">Belgium</option>
+					<option value="BG">Bulgaria</option>
+					<option value="CH">Switzerland</option>
+					<option value="CZ">Czechia</option>
+					<option value="DE">Germany, Luxembourg</option>
+					<option value="DK1">Denmark DK1 (West)</option>
+					<option value="DK2">Denmark DK2 (East)</option>
+					<option value="EE">Estonia</option>
+					<option value="ES">Spain</option>
+					<option value="FI">Finland</option>
+					<option value="FR">France</option>
+					<option value="GB">Great Britain</option>
+					<option value="GR">Greece</option>
+					<option value="HR">Croatia</option>
+					<option value="HU">Hungary</option>
+					<option value="IE">Ireland</option>
+					<option value="ITN">Italy North</option>
+					<option value="IT_CNOR">Italy Centre-North</option>
+					<option value="IT_CSUD">Italy Centre-South</option>
+					<option value="IT_SUD">Italy South</option>
+					<option value="IT_CALA">Italy Calabria</option>
+					<option value="IT_SICI">Italy Sicily</option>
+					<option value="IT_SARD">Italy Sardinia</option>
+					<option value="LT">Lithuania</option>
+					<option value="LV">Latvia</option>
+					<option value="NL">Netherlands</option>
+					<option value="NO1">Norway NO1 (Oslo)</option>
+					<option value="NO2">Norway NO2 (Kristiansand)</option>
+					<option value="NO3">Norway NO3 (Trondheim)</option>
+					<option value="NO4">Norway NO4 (Tromsø)</option>
+					<option value="NO5">Norway NO5 (Bergen)</option>
+					<option value="PL">Poland</option>
+					<option value="PT">Portugal</option>
+					<option value="RO">Romania</option>
+					<option value="SE1">Sweden SE1 (Luleå)</option>
+					<option value="SE2">Sweden SE2 (Sundsvall)</option>
+					<option value="SE3">Sweden SE3 (Stockholm)</option>
+					<option value="SE4">Sweden SE4 (Malmö)</option>
+					<option value="SI">Slovenia</option>
+					<option value="SK">Slovakia</option>
+				</options>
+				<limitToOptions>true</limitToOptions>
+			</parameter>
+			<parameter name="apiKey" type="text" groupName="forecast">
+				<context>password</context>
+				<label>API Key</label>
+				<description>Optional. Without a key prices reach 48 hours ahead, with Private Pro up to nine days. CO2 reaches all days either way.</description>
+			</parameter>
+			<parameter name="prices" type="text" groupName="tariff">
+				<label>Prices Show</label>
+				<description>What the price channels contain. The channel Exchange Price always keeps the exchange price.</description>
+				<default>spot</default>
+				<options>
+					<option value="spot">Exchange price</option>
+					<option value="own">My own tariff: (exchange price + surcharge) x VAT</option>
+					<option value="estimate">Estimated household price (AT, DE, DK, NL, NO)</option>
+				</options>
+				<limitToOptions>true</limitToOptions>
+			</parameter>
+			<parameter name="surcharge" type="decimal" groupName="tariff">
+				<label>Surcharge per kWh</label>
+				<description>For the own tariff: everything your bill adds per kWh, without VAT, in the currency of the market. 16.59 ct is 0.1659.</description>
+				<default>0</default>
+			</parameter>
+			<parameter name="vat" type="decimal" groupName="tariff" min="0" max="100">
+				<label>VAT</label>
+				<description>For the own tariff: the VAT rate in percent, e.g. 19.</description>
+				<default>0</default>
+			</parameter>
+			<parameter name="postalCode" type="text" groupName="tariff">
+				<label>Postal Code</label>
+				<description>For the estimated household price: needed in Germany, optional in the Netherlands. It finds the local grid fee.</description>
+			</parameter>
+			<parameter name="billingInterval" type="text" groupName="tariff">
+				<label>Your Tariff Bills per</label>
+				<description>Choose hour if your supplier charges the average price of each hour.</description>
+				<default>quarter</default>
+				<options>
+					<option value="quarter">Quarter hour</option>
+					<option value="hour">Hour</option>
+				</options>
+				<limitToOptions>true</limitToOptions>
+			</parameter>
+			<parameter name="windowHours" type="integer" groupName="plans" min="1" max="24">
+				<label>Window Length</label>
+				<description>Hours the cheapest and the greenest window last, for appliances that run without a break.</description>
+				<default>4</default>
+			</parameter>
+			<parameter name="cheapestHours" type="integer" groupName="plans" min="0" max="48">
+				<label>Cheapest Hours</label>
+				<description>How many of the cheapest hours to pick per day. They need not be next to each other. 0 switches it off.</description>
+				<default>6</default>
+			</parameter>
+			<parameter name="expensiveHours" type="integer" groupName="plans" min="0" max="48">
+				<label>Most Expensive Hours</label>
+				<description>How many of the most expensive hours to pick per day, e.g. to pause a heat pump. 0 switches it off.</description>
+				<default>0</default>
+			</parameter>
+			<parameter name="greenestHours" type="integer" groupName="plans" min="0" max="48">
+				<label>Cleanest Hours</label>
+				<description>How many of the hours with the least CO2 to pick per day. 0 switches it off.</description>
+				<default>0</default>
+			</parameter>
+			<parameter name="planBlockHours" type="integer" groupName="plans" min="1" max="48">
+				<label>Plan Repeats Every</label>
+				<description>Hours after which a new plan starts. 24 is once a day.</description>
+				<default>24</default>
+				<advanced>true</advanced>
+			</parameter>
+			<parameter name="planStartHour" type="integer" groupName="plans" min="0" max="23">
+				<label>Plan Starts at</label>
+				<description>Hour of the day at which a plan starts, local time of the market.</description>
+				<default>0</default>
+				<advanced>true</advanced>
+			</parameter>
+			<parameter name="refreshInterval" type="integer" groupName="forecast" min="15">
+				<label>Refresh Interval</label>
+				<description>Minutes between two requests. The current values follow the clock in between.</description>
+				<default>30</default>
+				<advanced>true</advanced>
+			</parameter>
+		</config-description>
+	</thing-type>
+
+</thing:thing-descriptions>
