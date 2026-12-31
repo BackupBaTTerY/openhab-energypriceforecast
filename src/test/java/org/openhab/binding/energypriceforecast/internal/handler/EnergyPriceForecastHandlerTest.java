@@ -169,6 +169,17 @@ class EnergyPriceForecastHandlerTest {
     }
 
     @Test
+    void sendsTheSeriesAgainWhileOpenhabStarts() {
+        start(ThingStatus.ONLINE, ThingStatusDetail.NONE);
+        ChannelUID price = new ChannelUID(UID, PRICE_CURRENT);
+        verify(callback, times(1)).sendTimeSeries(eq(price), any());
+        for (int minute = 0; minute < 30; minute++) {
+            handler.tick();
+        }
+        verify(callback, times(4)).sendTimeSeries(eq(price), any());
+    }
+
+    @Test
     void ownTariffLeavesTheExchangePriceAlone() {
         settings.putAll(Map.of("prices", "own", "surcharge", 0.1659, "vat", 19));
         start(ThingStatus.ONLINE, ThingStatusDetail.NONE);

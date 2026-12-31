@@ -19,7 +19,7 @@ Add one Thing per market.
 
 | Name              | Type    | Description                                                                                         | Default   | Required | Advanced |
 |-------------------|---------|-----------------------------------------------------------------------------------------------------|-----------|----------|----------|
-| `market`          | text    | Bidding zone, see [Markets](#markets).                                                              | N/A       | yes      | no       |
+| `market`          | text    | Bidding zone, see [Markets](#markets).                                                              | `DE`      | yes      | no       |
 | `apiKey`          | text    | Without a key prices reach 48 hours ahead, with Private Pro up to nine days.                        | N/A       | no       | no       |
 | `prices`          | text    | What the price channels contain: `spot`, `own` or `estimate`, see [Prices](#prices).                | `spot`    | no       | no       |
 | `surcharge`       | decimal | For `own`: everything your bill adds per kWh, without VAT.                                          | `0`       | no       | no       |

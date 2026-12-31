@@ -43,6 +43,7 @@ def register():
 
 wait("REST", 240, lambda: urllib.request.urlopen(OH + "/rest/", timeout=5).status == 200)
 wait("Benutzer", 90, register)
+wait("Anmeldung", 90, lambda: call("GET", "/rest/things") is not None)
 print("openHAB", call("GET", "/rest/").get("runtimeInfo"))
 things = wait("Things", 120, lambda: [t for t in call("GET", "/rest/things") if t["UID"] == "energypriceforecast:forecast:home" and t["statusInfo"]["status"] == "ONLINE"])
 things = {t["UID"].split(":")[-1]: t for t in call("GET", "/rest/things")}
@@ -58,7 +59,7 @@ for n in items: check("Wert " + n, items[n] not in ("NULL", "UNDEF"))
 now = datetime.now(timezone.utc)
 q = f"?starttime={now:%Y-%m-%dT%H:%M:%SZ}&endtime={now + timedelta(days=11):%Y-%m-%dT%H:%M:%SZ}&serviceId=inmemory"
 for n, least in (("Price", 800), ("Price_Low", 800), ("Price_High", 800), ("CO2", 200)):
-    d = wait("Reihe " + n, 40, lambda: (lambda r: r if len(r["data"]) >= least else None)(call("GET", f"/rest/persistence/items/{n}{q}"))) or call("GET", f"/rest/persistence/items/{n}{q}")
+    d = wait("Reihe " + n, 240 if n == "Price" else 40, lambda: (lambda r: r if len(r["data"]) >= least else None)(call("GET", f"/rest/persistence/items/{n}{q}"))) or call("GET", f"/rest/persistence/items/{n}{q}")
     check("Reihe " + n, len(d["data"]) >= least, len(d["data"]))
 print("Kanäle:", len(things["home"]["channels"]))
 

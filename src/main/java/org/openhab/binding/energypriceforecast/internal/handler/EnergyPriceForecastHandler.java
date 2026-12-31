@@ -70,6 +70,9 @@ import org.slf4j.LoggerFactory;
 public class EnergyPriceForecastHandler extends BaseThingHandler {
     private static final Duration FIRST_RETRY = Duration.ofMinutes(2);
     private static final Duration LONG_WAIT = Duration.ofHours(1);
+    // While openHAB starts, the first series can come before the service that stores it is ready. Without sending it
+    // again a chart would stay empty until the next request.
+    private static final Set<Integer> RESEND_AFTER_MINUTES = Set.of(1, 3, 10);
     // With a refused key the API still answers, but only with what is free.
     private static final Set<String> REFUSED_KEY = Set.of("invalid", "invalid_format", "revoked", "inactive",
             "expired");
@@ -90,6 +93,7 @@ public class EnergyPriceForecastHandler extends BaseThingHandler {
     private volatile @Nullable Forecast spot;
     private volatile @Nullable Forecast shown;
     private int failures;
+    private int minutesWithData;
     private final Map<String, HourPlan> plans = new HashMap<>();
     private final Map<String, State> sent = new HashMap<>();
 
@@ -120,6 +124,7 @@ public class EnergyPriceForecastHandler extends BaseThingHandler {
             spot = null;
             shown = null;
             failures = 0;
+            minutesWithData = 0;
             plans.clear();
             for (String group : List.of(GROUP_CHEAPEST_HOURS, GROUP_EXPENSIVE_HOURS, GROUP_GREENEST_HOURS)) {
                 HourPlan plan = planStore.load(planName(group));
@@ -240,7 +245,7 @@ public class EnergyPriceForecastHandler extends BaseThingHandler {
         properties.put(PROPERTY_PLAN, source.plan());
         updateProperties(properties);
 
-        thing.getChannels().forEach(channel -> sendSeries(channel.getUID().getId()));
+        sendAllSeries();
         updateClockStates();
 
         Instant until = source.publishedUntil();
@@ -275,6 +280,10 @@ public class EnergyPriceForecastHandler extends BaseThingHandler {
     }
 
     // ---- series ----
+
+    private void sendAllSeries() {
+        thing.getChannels().forEach(channel -> sendSeries(channel.getUID().getId()));
+    }
 
     private void sendSeries(String channelId) {
         Forecast exchange = spot;
@@ -322,9 +331,14 @@ public class EnergyPriceForecastHandler extends BaseThingHandler {
 
     // ---- what depends on the clock ----
 
-    private void tick() {
+    void tick() {
         try {
-            updateClockStates();
+            synchronized (lock) {
+                if (spot != null && RESEND_AFTER_MINUTES.contains(++minutesWithData)) {
+                    sendAllSeries();
+                }
+                updateClockStates();
+            }
         } catch (RuntimeException e) {
             // An exception would end the job for good.
             logger.warn("Unexpected error while updating {}", thing.getUID(), e);
@@ -391,7 +405,8 @@ public class EnergyPriceForecastHandler extends BaseThingHandler {
     private void setPlan(String group, List<Slot> slots, int count, boolean highest, Forecast forecast, Instant now,
             Function<@Nullable Double, State> value) {
         // The basis is part of the key: a plan made for other prices is out of date.
-        String basis = config.market + "/" + config.prices + "/" + config.billingInterval;
+        String basis = String.join("/", config.market, config.prices, config.billingInterval,
+                String.valueOf(config.surcharge), String.valueOf(config.vat));
         HourPlan old = plans.get(group);
         HourPlan plan = HourPlan.update(old, slots, new HourPlan.Request(count, highest, config.planBlockHours,
                 config.planStartHour, forecast.zone(), basis), now);

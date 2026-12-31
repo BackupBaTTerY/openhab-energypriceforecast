@@ -2,7 +2,8 @@ import java.time.Duration
 
 rule "Cheapest start for the dishwasher"
 when
-    Item Price received update
+    Item Price received update or
+    Time cron "0/20 * * * * ?"
 then
     val forecast = getActions("energypriceforecast", "energypriceforecast:forecast:home")
     val best = forecast.cheapestPeriod(now.toInstant, now.plusHours(24).toInstant, Duration.ofHours(3))

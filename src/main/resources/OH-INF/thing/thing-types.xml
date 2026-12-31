@@ -55,6 +55,7 @@
 			<parameter name="market" type="text" groupName="forecast" required="true">
 				<label>Market</label>
 				<description>Country or bidding zone the prices are for.</description>
+				<default>DE</default>
 				<options>
 					<option value="AT">Austria</option>
 					<option value="BE">Belgium</option>
