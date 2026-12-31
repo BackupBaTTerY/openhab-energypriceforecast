@@ -1,5 +1,5 @@
 """Look at the binding in a real openHAB: check the values, take pictures."""
-import base64, json, re, subprocess, sys, time, traceback, urllib.request
+import base64, json, re, sys, time, traceback, urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -8,12 +8,11 @@ OH = "http://localhost:8080"
 OUT = Path("shots"); OUT.mkdir(exist_ok=True)
 bad = []
 
-def console(line):
-    r = subprocess.run(["docker", "exec", "openhab", "/openhab/runtime/bin/client", "-p", "habopen", line], capture_output=True, text=True, timeout=60)
-    return r.stdout + r.stderr
+PASSWORD = "test-only-in-ci"
+BASIC = "Basic " + base64.b64encode(f"admin:{PASSWORD}".encode()).decode()
 
 def call(method, path, data=None):
-    h = {"Authorization": "Bearer " + TOKEN} if TOKEN else {}
+    h = {"Authorization": BASIC}
     if data is not None: h["Content-Type"] = "application/json"
     with urllib.request.urlopen(urllib.request.Request(OH + path, None if data is None else json.dumps(data).encode(), h, method=method), timeout=30) as r:
         t = r.read().decode()
@@ -33,15 +32,17 @@ def wait(what, seconds, f):
         time.sleep(2)
     print("nicht gekommen:", what); return None
 
-TOKEN = None
-wait("REST", 240, lambda: call("GET", "/rest/"))
-def token():
-    made = console("openhab:users add admin test-only-in-ci administrator")
-    said = console(f"openhab:users addApiToken admin check{int(time.time())} admin")
-    m = re.search(r"oh\.\w+\.\w+", said)
-    if not m: print("Konsole:", made[-300:], "|", said[-300:])
-    return m and m.group(0)
-TOKEN = wait("token", 90, token)
+def register():
+    """The first visitor of a fresh openHAB names the administrator."""
+    with sync_playwright() as p:
+        b = p.chromium.launch(); g = b.new_page(locale="de-DE")
+        g.goto(OH + "/"); g.wait_for_selector("input[name=password_repeat]", timeout=15000)
+        g.fill("input[name=username]", "admin"); g.fill("input[name=password]", PASSWORD); g.fill("input[name=password_repeat]", PASSWORD)
+        g.keyboard.press("Enter"); g.wait_for_timeout(4000); b.close()
+    return True
+
+wait("REST", 240, lambda: urllib.request.urlopen(OH + "/rest/", timeout=5).status == 200)
+wait("Benutzer", 90, register)
 print("openHAB", call("GET", "/rest/").get("runtimeInfo"))
 things = wait("Things", 120, lambda: [t for t in call("GET", "/rest/things") if t["UID"] == "energypriceforecast:forecast:home" and t["statusInfo"]["status"] == "ONLINE"])
 things = {t["UID"].split(":")[-1]: t for t in call("GET", "/rest/things")}
@@ -77,11 +78,11 @@ with sync_playwright() as p:
     def shot(n, full=False): g.wait_for_timeout(1500); g.screenshot(path=str(OUT / f"{n}.png"), full_page=full)
     try:
         g.goto(OH + "/"); g.wait_for_timeout(5000); shot("0_start")
-        g.fill("input[name=username]", "admin"); g.fill("input[name=password]", "test-only-in-ci"); g.keyboard.press("Enter"); g.wait_for_timeout(6000)
+        g.fill("input[name=username]", "admin"); g.fill("input[name=password]", PASSWORD); g.keyboard.press("Enter"); g.wait_for_timeout(6000)
         shot("2_nach_anmeldung")
         g.goto(OH + "/page/strompreis"); g.wait_for_timeout(9000); shot("1_diagramm")
         g.goto(OH + "/settings/things/energypriceforecast:forecast:home"); g.wait_for_timeout(6000); shot("3_thing")
-        g.get_by_text(re.compile("^(Channels|Kanäle)$")).first.click(); g.wait_for_timeout(2500); shot("4_kanaele")
+        g.locator(".tab-link").filter(has_text=re.compile("Channels|Kanäle")).first.click(); g.wait_for_timeout(2500); shot("4_kanaele")
         g.set_viewport_size({"width": 1280, "height": 2600}); shot("5_kanaele_lang")
         g.goto(OH + "/settings/things/add/energypriceforecast/energypriceforecast:forecast"); g.wait_for_timeout(5000); shot("6_neu")
     except Exception: traceback.print_exc(); shot("fehler"); bad.append("Bilder")
