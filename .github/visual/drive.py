@@ -1,0 +1,86 @@
+"""Look at the binding in a real openHAB: check the values, take pictures."""
+import base64, json, re, subprocess, sys, time, traceback, urllib.request
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+OH = "http://localhost:8080"
+OUT = Path("shots"); OUT.mkdir(exist_ok=True)
+bad = []
+
+def console(line):
+    r = subprocess.run(["docker", "exec", "openhab", "/openhab/runtime/bin/client", "-p", "habopen", line], capture_output=True, text=True, timeout=60)
+    return r.stdout + r.stderr
+
+def call(method, path, data=None):
+    h = {"Authorization": "Bearer " + TOKEN} if TOKEN else {}
+    if data is not None: h["Content-Type"] = "application/json"
+    with urllib.request.urlopen(urllib.request.Request(OH + path, None if data is None else json.dumps(data).encode(), h, method=method), timeout=30) as r:
+        t = r.read().decode()
+    return json.loads(t) if t and t[0] in "[{" else t
+
+def check(name, ok, seen=""):
+    print("ok    " if ok else "FEHLER", name, seen)
+    if not ok: bad.append(name)
+
+def wait(what, seconds, f):
+    end = time.time() + seconds
+    while time.time() < end:
+        try:
+            v = f()
+            if v: return v
+        except Exception: pass
+        time.sleep(2)
+    print("nicht gekommen:", what); return None
+
+TOKEN = None
+wait("REST", 240, lambda: call("GET", "/rest/"))
+def token():
+    console("openhab:users add admin test-only-in-ci administrator")
+    m = re.search(r"oh\.\w+\.\w+", console("openhab:users addApiToken admin check admin"))
+    return m and m.group(0)
+TOKEN = wait("token", 90, token)
+print("openHAB", call("GET", "/rest/").get("runtimeInfo"))
+things = wait("Things", 120, lambda: [t for t in call("GET", "/rest/things") if t["UID"] == "energypriceforecast:forecast:home" and t["statusInfo"]["status"] == "ONLINE"])
+things = {t["UID"].split(":")[-1]: t for t in call("GET", "/rest/things")}
+for n, t in things.items(): print("Thing", n, t["statusInfo"], t.get("properties"))
+check("Thing online", things.get("home", {}).get("statusInfo", {}).get("status") == "ONLINE")
+check("Finnland online", things.get("finland", {}).get("statusInfo", {}).get("status") == "ONLINE")
+check("fehlende Postleitzahl erklärt", "Postleitzahl" in str(things.get("unfinished", {}).get("statusInfo", {}).get("description")))
+wait("Regel", 60, lambda: call("GET", "/rest/items/Rule_Result")["state"] != "NULL")
+items = {i["name"]: i["state"] for i in call("GET", "/rest/items")}
+for n, s in items.items(): print("  ", n, "=", s)
+for n in items: check("Wert " + n, items[n] not in ("NULL", "UNDEF"))
+now = datetime.now(timezone.utc)
+q = f"?starttime={now:%Y-%m-%dT%H:%M:%SZ}&endtime={now + timedelta(days=11):%Y-%m-%dT%H:%M:%SZ}&serviceId=inmemory"
+for n, least in (("Price", 800), ("Price_Low", 800), ("Price_High", 800), ("CO2", 200)):
+    d = wait("Reihe " + n, 40, lambda: (lambda r: r if len(r["data"]) >= least else None)(call("GET", f"/rest/persistence/items/{n}{q}"))) or call("GET", f"/rest/persistence/items/{n}{q}")
+    check("Reihe " + n, len(d["data"]) >= least, len(d["data"]))
+print("Kanäle:", len(things["home"]["channels"]))
+
+def series(item, name, color, width=2, **extra):
+    return {"component": "oh-time-series", "config": {"item": item, "name": name, "service": "inmemory", "type": "line", "gridIndex": 0, "xAxisIndex": 0, "yAxisIndex": 0, "showSymbol": False, "noItemState": True, "color": color, "lineStyle": {"width": width}, **extra}}
+page = {"uid": "strompreis", "component": "oh-chart-page", "config": {"label": "Strompreis", "period": "9D", "future": True, "sidebar": True},
+        "slots": {"grid": [{"component": "oh-chart-grid", "config": {"containLabel": True}}],
+                  "xAxis": [{"component": "oh-time-axis", "config": {"gridIndex": 0}}],
+                  "yAxis": [{"component": "oh-value-axis", "config": {"gridIndex": 0, "name": "EUR/kWh"}}],
+                  "tooltip": [{"component": "oh-chart-tooltip", "config": {"confine": True, "smartFormatter": True}}],
+                  "legend": [{"component": "oh-chart-legend", "config": {"bottom": 3, "type": "scroll"}}],
+                  "series": [series("Price_High", "Spanne oben", "#93c5fd", 1), series("Price_Low", "Spanne unten", "#93c5fd", 1), series("Price", "Preis", "#2563eb", 2)]}}
+call("POST", "/rest/ui/components/ui:page", page)
+
+with sync_playwright() as p:
+    b = p.chromium.launch(); c = b.new_context(viewport={"width": 1280, "height": 900}, locale="de-DE", timezone_id="Europe/Berlin"); g = c.new_page()
+    def shot(n, full=False): g.wait_for_timeout(1500); g.screenshot(path=str(OUT / f"{n}.png"), full_page=full)
+    try:
+        g.goto(OH + "/page/strompreis"); g.wait_for_timeout(9000); shot("1_diagramm")
+        g.goto(OH + "/auth?response_type=code&client_id=" + OH + "&redirect_uri=" + OH + "&scope=admin&state=x"); g.wait_for_timeout(1500)
+        g.fill("input[name=username]", "admin"); g.fill("input[name=password]", "test-only-in-ci"); g.keyboard.press("Enter"); g.wait_for_timeout(6000)
+        shot("2_nach_anmeldung")
+        g.goto(OH + "/settings/things/energypriceforecast:forecast:home"); g.wait_for_timeout(6000); shot("3_thing")
+        g.get_by_text(re.compile("^(Channels|Kanäle)$")).first.click(); g.wait_for_timeout(2500); shot("4_kanaele")
+        g.set_viewport_size({"width": 1280, "height": 2600}); shot("5_kanaele_lang")
+        g.goto(OH + "/settings/things/add/energypriceforecast/energypriceforecast:forecast"); g.wait_for_timeout(5000); shot("6_neu")
+    except Exception: traceback.print_exc(); shot("fehler"); bad.append("Bilder")
+    b.close()
+print("FEHLER:" if bad else "alles gut", bad); sys.exit(bool(bad))

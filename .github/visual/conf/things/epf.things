@@ -1,0 +1,3 @@
+Thing energypriceforecast:forecast:home "Strompreis zu Hause" [ market="DE", apiKey="demo", prices="own", surcharge=0.1659, vat=19, expensiveHours=3, greenestHours=4 ]
+Thing energypriceforecast:forecast:finland "Finland" [ market="FI" ]
+Thing energypriceforecast:forecast:unfinished "Ohne Postleitzahl" [ market="DE", prices="estimate" ]

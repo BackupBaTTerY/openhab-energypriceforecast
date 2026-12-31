@@ -51,7 +51,7 @@ class PeriodFinderTest {
 
     @Test
     void keepsToTheTimesAskedFor() {
-        Window best = Objects.requireNonNull(PeriodFinder.lowest(hours(1, 5, 4, 3, 1, 1),
+        Window best = Objects.requireNonNull(PeriodFinder.lowest(hours(1, 9, 4, 3, 1, 1),
                 START.plus(Duration.ofMinutes(20)), START.plus(Duration.ofHours(4)), Duration.ofHours(1)));
         assertEquals(START.plus(Duration.ofHours(3)), best.start());
     }

@@ -1,0 +1,17 @@
+Number:EnergyPrice Price "Preis [%.4f %unit%]" { channel="energypriceforecast:forecast:home:price#current" }
+Number:EnergyPrice Price_Low "Spanne unten [%.4f %unit%]" { channel="energypriceforecast:forecast:home:price#low" }
+Number:EnergyPrice Price_High "Spanne oben [%.4f %unit%]" { channel="energypriceforecast:forecast:home:price#high" }
+Number:EnergyPrice Price_Spot { channel="energypriceforecast:forecast:home:price#spot" }
+Switch Price_Forecast { channel="energypriceforecast:forecast:home:price#forecast" }
+DateTime Published_Until { channel="energypriceforecast:forecast:home:price#published-until" }
+Number:EmissionIntensity CO2 "CO2 [%.0f %unit%]" { channel="energypriceforecast:forecast:home:co2#current" }
+Switch Window_Active { channel="energypriceforecast:forecast:home:cheapest-window#active" }
+DateTime Window_Start { channel="energypriceforecast:forecast:home:cheapest-window#start" }
+Number:Time Window_Remaining { channel="energypriceforecast:forecast:home:cheapest-window#remaining" }
+Switch Plan_Active { channel="energypriceforecast:forecast:home:cheapest-hours#active" }
+DateTime Plan_Next { channel="energypriceforecast:forecast:home:cheapest-hours#next-start" }
+Number:Dimensionless Plan_Saving { channel="energypriceforecast:forecast:home:cheapest-hours#saving" }
+Number:Dimensionless Score { channel="energypriceforecast:forecast:home:combined#score" }
+Number:Dimensionless Cheaper_Day { channel="energypriceforecast:forecast:home:quality#cheaper-day" }
+Number:EnergyPrice Finland { channel="energypriceforecast:forecast:finland:price#current" }
+String Rule_Result

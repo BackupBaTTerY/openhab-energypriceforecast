@@ -1,0 +1,10 @@
+import java.time.Duration
+
+rule "Cheapest start for the dishwasher"
+when
+    Item Price received update
+then
+    val forecast = getActions("energypriceforecast", "energypriceforecast:forecast:home")
+    val best = forecast.cheapestPeriod(now.toInstant, now.plusHours(24).toInstant, Duration.ofHours(3))
+    if (best.get("start") !== null) Rule_Result.postUpdate(best.get("start").toString + " " + best.get("average").toString)
+end

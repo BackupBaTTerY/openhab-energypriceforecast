@@ -116,7 +116,7 @@ class EnergyPriceForecastHandlerTest {
     }
 
     private static org.mockito.ArgumentMatcher<ThingStatusInfo> status(ThingStatus status, ThingStatusDetail detail) {
-        return info -> info != null && info.getStatus() == status && info.getStatusDetail() == detail;
+        return info -> info.getStatus() == status && info.getStatusDetail() == detail;
     }
 
     private void assertNumber(double expected, String channel) {
@@ -235,7 +235,7 @@ class EnergyPriceForecastHandlerTest {
                         .when(api).fetch(any(), anyBoolean());
         start(ThingStatus.ONLINE, ThingStatusDetail.NONE);
         verify(callback, atLeastOnce()).statusUpdated(eq(thing), argThat(
-                info -> info != null && "@text/status.key-refused [\"revoked\"]".equals(info.getDescription())));
+                info -> "@text/status.key-refused [\"revoked\"]".equals(info.getDescription())));
         assertNumber(0.188, PRICE_CURRENT);
     }
 
