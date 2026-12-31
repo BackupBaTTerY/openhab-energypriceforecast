@@ -62,6 +62,16 @@ class ResourcesTest {
     }
 
     @Test
+    void everyNewsChannelExists() throws IllegalAccessException {
+        String news = TestData.read("/OH-INF/thing/thing-types.xml").split("<thing-type id=\"news\">")[1];
+        for (Field field : EnergyPriceForecastBindingConstants.class.getFields()) {
+            if (field.getName().startsWith("NEWS_")) {
+                assertTrue(news.contains("<channel id=\"" + field.get(null) + "\""), field.getName());
+            }
+        }
+    }
+
+    @Test
     void everySettingExists() throws NoSuchFieldException {
         Matcher parameter = Pattern.compile("<parameter name=\"([^\"]+)\"")
                 .matcher(TestData.read("/OH-INF/thing/thing-types.xml"));

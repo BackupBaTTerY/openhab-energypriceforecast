@@ -154,6 +154,39 @@
 		</channels>
 	</channel-group-type>
 
+	<channel-group-type id="charge-or-wait-group">
+		<label>Charge or Wait</label>
+		<channels>
+			<channel id="advice" typeId="advice"/>
+			<channel id="active" typeId="active">
+				<label>Charge Now</label>
+				<description>ON while the advice is to charge and its window lasts.</description>
+			</channel>
+			<channel id="start" typeId="time">
+				<label>Start</label>
+				<description>Start of the window it names.</description>
+			</channel>
+			<channel id="end" typeId="time">
+				<label>End</label>
+			</channel>
+			<channel id="average" typeId="price">
+				<label>Average Price</label>
+			</channel>
+			<channel id="certainty" typeId="share">
+				<label>Certainty</label>
+				<description>In how many similar cases waiting was cheaper in the end.</description>
+			</channel>
+			<channel id="saving" typeId="price">
+				<label>Expected Saving per kWh</label>
+				<description>What waiting brought on average in similar cases. That is less than the forecast promises.</description>
+			</channel>
+			<channel id="deadline" typeId="time">
+				<label>Wait Until at Most</label>
+			</channel>
+			<channel id="reason" typeId="reason"/>
+		</channels>
+	</channel-group-type>
+
 	<channel-type id="price">
 		<item-type>Number:EnergyPrice</item-type>
 		<label>Price</label>
@@ -222,6 +255,45 @@
 		<label>How Good Is Now</label>
 		<description>Share of the next 24 hours that are worse than now, price and CO2 together. 100 % is best.</description>
 		<state readOnly="true" pattern="%.0f %unit%"/>
+	</channel-type>
+
+	<channel-type id="advice">
+		<item-type>String</item-type>
+		<label>Advice</label>
+		<description>Charge in the next 24 hours, or wait.</description>
+		<state readOnly="true">
+			<options>
+				<option value="CHARGE_SOON">Charge soon</option>
+				<option value="WAIT">Wait</option>
+			</options>
+		</state>
+	</channel-type>
+
+	<channel-type id="reason" advanced="true">
+		<item-type>String</item-type>
+		<label>Reason</label>
+		<description>Why it says to charge soon.</description>
+		<state readOnly="true">
+			<options>
+				<option value="CHEAPER_NOW">No later window is cheaper</option>
+				<option value="NOT_SURE_ENOUGH">A later window looks cheaper, but not surely enough</option>
+				<option value="DEADLINE">The longest wait is used up</option>
+				<option value="ADVICE_KEPT">Said earlier, and the window is not over</option>
+			</options>
+		</state>
+	</channel-type>
+
+	<channel-type id="text">
+		<item-type>String</item-type>
+		<label>Text</label>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="date">
+		<item-type>DateTime</item-type>
+		<label>Date</label>
+		<category>Time</category>
+		<state readOnly="true" pattern="%1$tF"/>
 	</channel-type>
 
 	<channel-type id="spike-possible">

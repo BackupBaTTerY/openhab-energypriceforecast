@@ -35,15 +35,19 @@ import org.openhab.binding.energypriceforecast.internal.EnergyPriceForecastConfi
 import org.openhab.binding.energypriceforecast.internal.action.EnergyPriceForecastActions;
 import org.openhab.binding.energypriceforecast.internal.api.ApiClient;
 import org.openhab.binding.energypriceforecast.internal.api.ApiException;
+import org.openhab.binding.energypriceforecast.internal.model.ChargeAdvice;
+import org.openhab.binding.energypriceforecast.internal.model.DayWindow;
 import org.openhab.binding.energypriceforecast.internal.model.Forecast;
 import org.openhab.binding.energypriceforecast.internal.model.HourPlan;
-import org.openhab.binding.energypriceforecast.internal.model.PriceFormula;
 import org.openhab.binding.energypriceforecast.internal.model.Slot;
+import org.openhab.binding.energypriceforecast.internal.model.Tariff;
+import org.openhab.binding.energypriceforecast.internal.model.WaitTable;
 import org.openhab.binding.energypriceforecast.internal.model.Window;
 import org.openhab.core.library.types.DateTimeType;
 import org.openhab.core.library.types.DecimalType;
 import org.openhab.core.library.types.OnOffType;
 import org.openhab.core.library.types.QuantityType;
+import org.openhab.core.library.types.StringType;
 import org.openhab.core.library.unit.CurrencyUnits;
 import org.openhab.core.library.unit.Units;
 import org.openhab.core.thing.ChannelUID;
@@ -77,6 +81,8 @@ public class EnergyPriceForecastHandler extends BaseThingHandler {
     private static final Set<String> REFUSED_KEY = Set.of("invalid", "invalid_format", "revoked", "inactive",
             "expired");
 
+    private static final String ADVICE = "charge-or-wait";
+
     private final Logger logger = LoggerFactory.getLogger(EnergyPriceForecastHandler.class);
     private final ApiClient apiClient;
     private final PlanStore planStore;
@@ -87,6 +93,10 @@ public class EnergyPriceForecastHandler extends BaseThingHandler {
     // Counted up by initialize and dispose, so an answer to an earlier session is dropped.
     private long session;
     private volatile EnergyPriceForecastConfiguration config = new EnergyPriceForecastConfiguration();
+    // The user's own tariff, null if another price is shown.
+    private volatile @Nullable Tariff tariff;
+    // Names the prices everything is picked by. What was picked for other prices is out of date.
+    private volatile String priceBasis = "";
     private @Nullable ScheduledFuture<?> pollJob;
     private @Nullable ScheduledFuture<?> clockJob;
     // Exchange prices, and the prices the user wants to see. The same object if that is the exchange price.
@@ -95,6 +105,8 @@ public class EnergyPriceForecastHandler extends BaseThingHandler {
     private int failures;
     private int minutesWithData;
     private final Map<String, HourPlan> plans = new HashMap<>();
+    private @Nullable DayWindow dayWindow;
+    private ChargeAdvice.State adviceState = ChargeAdvice.State.NEW;
     private final Map<String, State> sent = new HashMap<>();
 
     public EnergyPriceForecastHandler(Thing thing, ApiClient apiClient, PlanStore planStore, Clock clock) {
@@ -121,6 +133,13 @@ public class EnergyPriceForecastHandler extends BaseThingHandler {
         synchronized (lock) {
             session++;
             config = newConfig;
+            Tariff own = EnergyPriceForecastConfiguration.PRICES_OWN.equals(newConfig.prices) ? newConfig.tariff()
+                    : null;
+            tariff = own;
+            priceBasis = String.join("/", newConfig.market, newConfig.prices, newConfig.billingInterval,
+                    String.valueOf(own));
+            dayWindow = planStore.loadWindow(planName(GROUP_CHEAPEST_WINDOW));
+            adviceState = planStore.loadAdvice(planName(ADVICE), adviceBasis());
             spot = null;
             shown = null;
             failures = 0;
@@ -163,6 +182,8 @@ public class EnergyPriceForecastHandler extends BaseThingHandler {
         for (String group : List.of(GROUP_CHEAPEST_HOURS, GROUP_EXPENSIVE_HOURS, GROUP_GREENEST_HOURS)) {
             planStore.save(planName(group), null);
         }
+        planStore.saveWindow(planName(GROUP_CHEAPEST_WINDOW), null);
+        planStore.saveAdvice(planName(ADVICE), null, ChargeAdvice.State.NEW);
         super.handleRemoval();
     }
 
@@ -180,15 +201,14 @@ public class EnergyPriceForecastHandler extends BaseThingHandler {
     /** Runs without the lock while it waits for the server, so dispose() does not have to. */
     private void poll(long pollSession) {
         EnergyPriceForecastConfiguration settings = config;
+        Tariff own = tariff;
         Duration next = Duration.ofMinutes(settings.refreshInterval);
         try {
             Forecast newSpot = apiClient.fetch(settings, false);
-            Forecast newShown = switch (settings.prices) {
-                case EnergyPriceForecastConfiguration.PRICES_OWN ->
-                    newSpot.with(new PriceFormula(settings.surcharge, settings.vat));
-                case EnergyPriceForecastConfiguration.PRICES_ESTIMATE -> apiClient.fetch(settings, true);
-                default -> newSpot;
-            };
+            Forecast newShown = own != null ? newSpot.with(own)
+                    : EnergyPriceForecastConfiguration.PRICES_ESTIMATE.equals(settings.prices)
+                            ? apiClient.fetch(settings, true)
+                            : newSpot;
             synchronized (lock) {
                 if (session != pollSession) {
                     return;
@@ -378,11 +398,13 @@ public class EnergyPriceForecastHandler extends BaseThingHandler {
 
             Function<@Nullable Double, State> asPrice = value -> price(display, value);
             Function<@Nullable Double, State> asCo2 = EnergyPriceForecastHandler::co2;
-            setWindow(GROUP_CHEAPEST_WINDOW, display.cheapest(), now, asPrice);
+            setWindow(GROUP_CHEAPEST_WINDOW, cheapestWindow(display, now), now, asPrice);
             setWindow(GROUP_GREENEST_WINDOW, exchange.greenest(), now, asCo2);
             setPlan(GROUP_CHEAPEST_HOURS, display.prices(), config.cheapestHours, false, display, now, asPrice);
             setPlan(GROUP_EXPENSIVE_HOURS, display.prices(), config.expensiveHours, true, display, now, asPrice);
             setPlan(GROUP_GREENEST_HOURS, exchange.co2(), config.greenestHours, false, display, now, asCo2);
+
+            setAdvice(exchange, display, now);
 
             Forecast.Quality quality = exchange.quality();
             Double share = quality.cheaperDayShare();
@@ -402,14 +424,78 @@ public class EnergyPriceForecastHandler extends BaseThingHandler {
         set(group + "#remaining", new QuantityType<>(remaining, Units.MINUTE));
     }
 
+    private @Nullable Window cheapestWindow(Forecast display, Instant now) {
+        Tariff own = tariff;
+        if (own == null || own.gridCharge() == null) {
+            return display.cheapest();
+        }
+        DayWindow old = dayWindow;
+        DayWindow found = DayWindow.update(old, priceBasis + "/" + config.windowHours, display.prices(),
+                Duration.ofHours(config.windowHours), display.zone(), now);
+        if (found != null && !found.equals(old)) {
+            dayWindow = found;
+            planStore.saveWindow(planName(GROUP_CHEAPEST_WINDOW), found);
+        }
+        return found == null ? null : found.window();
+    }
+
+    private void setAdvice(Forecast exchange, Forecast display, Instant now) {
+        WaitTable table = exchange.waitTable();
+        Double factor = factor(display, now);
+        ChargeAdvice advice = null;
+        if (table != null && factor != null && factor > 0 && table.unit().equals(exchange.currency() + "/kWh")) {
+            ChargeAdvice.Result result = ChargeAdvice.advise(display.prices(), table,
+                    new ChargeAdvice.Request(Duration.ofHours(config.windowHours), Duration.ofDays(config.maxWaitDays),
+                            factor),
+                    adviceState, now.truncatedTo(ChronoUnit.MINUTES));
+            advice = result.advice();
+            if (!result.state().equals(adviceState)) {
+                adviceState = result.state();
+                planStore.saveAdvice(planName(ADVICE), adviceBasis(), adviceState);
+            }
+        }
+        if (advice == null) {
+            List.of(WAIT_ADVICE, WAIT_ACTIVE, WAIT_START, WAIT_END, WAIT_AVERAGE, WAIT_CERTAINTY, WAIT_SAVING,
+                    WAIT_DEADLINE, WAIT_REASON).forEach(channel -> set(channel, UnDefType.UNDEF));
+            return;
+        }
+        ChargeAdvice.Reason reason = advice.reason();
+        Double hitRate = advice.hitRate();
+        set(WAIT_ADVICE, new StringType(advice.isWait() ? ADVICE_WAIT : ADVICE_CHARGE));
+        set(WAIT_ACTIVE, OnOffType.from(!advice.isWait() && advice.window().contains(now)));
+        set(WAIT_START, time(advice.window().start()));
+        set(WAIT_END, time(advice.window().end()));
+        set(WAIT_AVERAGE, price(display, advice.window().average()));
+        set(WAIT_CERTAINTY, percent(hitRate == null ? null : hitRate * 100));
+        set(WAIT_SAVING, price(display, advice.saving()));
+        set(WAIT_DEADLINE, time(advice.deadline()));
+        set(WAIT_REASON, reason == null ? UnDefType.UNDEF : new StringType(reason.name()));
+    }
+
+    /**
+     * @return what one unit of the exchange price adds to the prices shown, null if the estimate does not say
+     */
+    private @Nullable Double factor(Forecast display, Instant now) {
+        Tariff own = tariff;
+        if (own != null) {
+            return own.factorAt(now, display.zone());
+        }
+        if (!EnergyPriceForecastConfiguration.PRICES_ESTIMATE.equals(config.prices)) {
+            return 1.0;
+        }
+        Double vat = display.source().vatPercent();
+        return vat == null ? null : 1 + vat / 100;
+    }
+
+    private String adviceBasis() {
+        return priceBasis + "/" + config.windowHours + "/" + config.maxWaitDays;
+    }
+
     private void setPlan(String group, List<Slot> slots, int count, boolean highest, Forecast forecast, Instant now,
             Function<@Nullable Double, State> value) {
-        // The basis is part of the key: a plan made for other prices is out of date.
-        String basis = String.join("/", config.market, config.prices, config.billingInterval,
-                String.valueOf(config.surcharge), String.valueOf(config.vat));
         HourPlan old = plans.get(group);
         HourPlan plan = HourPlan.update(old, slots, new HourPlan.Request(count, highest, config.planBlockHours,
-                config.planStartHour, forecast.zone(), basis), now);
+                config.planStartHour, forecast.zone(), priceBasis), now);
         if (plan != old) {
             if (plan == null) {
                 plans.remove(group);

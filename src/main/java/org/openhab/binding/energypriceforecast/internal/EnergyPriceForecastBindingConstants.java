@@ -21,6 +21,7 @@ import org.openhab.core.thing.ThingTypeUID;
 public class EnergyPriceForecastBindingConstants {
     public static final String BINDING_ID = "energypriceforecast";
     public static final ThingTypeUID THING_TYPE_FORECAST = new ThingTypeUID(BINDING_ID, "forecast");
+    public static final ThingTypeUID THING_TYPE_NEWS = new ThingTypeUID(BINDING_ID, "news");
 
     public static final String PRICE_CURRENT = "price#current";
     public static final String PRICE_LOW = "price#low";
@@ -43,9 +44,27 @@ public class EnergyPriceForecastBindingConstants {
     public static final String GROUP_EXPENSIVE_HOURS = "expensive-hours";
     public static final String GROUP_GREENEST_HOURS = "greenest-hours";
 
+    public static final String WAIT_ADVICE = "charge-or-wait#advice";
+    public static final String WAIT_ACTIVE = "charge-or-wait#active";
+    public static final String WAIT_START = "charge-or-wait#start";
+    public static final String WAIT_END = "charge-or-wait#end";
+    public static final String WAIT_AVERAGE = "charge-or-wait#average";
+    public static final String WAIT_CERTAINTY = "charge-or-wait#certainty";
+    public static final String WAIT_SAVING = "charge-or-wait#saving";
+    public static final String WAIT_DEADLINE = "charge-or-wait#deadline";
+    public static final String WAIT_REASON = "charge-or-wait#reason";
+    public static final String ADVICE_CHARGE = "CHARGE_SOON";
+    public static final String ADVICE_WAIT = "WAIT";
+
     public static final String QUALITY_MEAN_ERROR = "quality#mean-error";
     public static final String QUALITY_TOMORROW_ERROR = "quality#tomorrow-error";
     public static final String QUALITY_CHEAPER_DAY = "quality#cheaper-day";
+
+    // The news Thing
+    public static final String NEWS_TITLE = "title";
+    public static final String NEWS_SUMMARY = "summary";
+    public static final String NEWS_DATE = "date";
+    public static final String NEWS_LINK = "link";
 
     public static final String PROPERTY_ATTRIBUTION = "publishedPricesFrom";
     public static final String PROPERTY_ISSUED = "forecastIssued";

@@ -12,10 +12,12 @@ The binding runs on openHAB 5.0 and later.
 | Thing      | Description                                      |
 |------------|--------------------------------------------------|
 | `forecast` | Prices, CO2 and the best hours for one market.   |
+| `news`     | The newest message from energypriceforecast.eu.  |
 
-Add one Thing per market.
+Add one `forecast` per market.
+`news` is optional and has no settings.
 
-## Thing Configuration
+## Configuration of `forecast`
 
 | Name              | Type    | Description                                                                                         | Default   | Required | Advanced |
 |-------------------|---------|-----------------------------------------------------------------------------------------------------|-----------|----------|----------|
@@ -25,11 +27,16 @@ Add one Thing per market.
 | `surcharge`       | decimal | For `own`: everything your bill adds per kWh, without VAT.                                          | `0`       | no       | no       |
 | `vat`             | decimal | For `own`: the VAT rate in percent.                                                                 | `0`       | no       | no       |
 | `postalCode`      | text    | For `estimate`: needed in Germany, optional in the Netherlands.                                     | N/A       | no       | no       |
+| `changeFrom`     | text    | For `own`: the first day new amounts apply, e.g. `2027-01-01`, see [Prices](#prices).               | N/A       | no       | yes      |
+| `changeSurcharge` | decimal | For `own`: the surcharge from that day on.                                                          | `0`       | no       | yes      |
+| `changeVat`       | decimal | For `own`: the VAT rate from that day on.                                                           | `0`       | no       | yes      |
+| `grid...`         |         | Grid charge by time of day, see [Grid Charge by Time of Day](#grid-charge-by-time-of-day).          |           | no       | yes      |
 | `billingInterval` | text    | `quarter`, or `hour` if your supplier charges the average of each hour.                             | `quarter` | no       | no       |
 | `windowHours`     | integer | Length of the cheapest and the greenest window in hours, 1 to 24.                                   | `4`       | no       | no       |
 | `cheapestHours`   | integer | How many of the cheapest hours to pick per day, 0 for none.                                         | `6`       | no       | no       |
 | `expensiveHours`  | integer | How many of the most expensive hours to pick per day, 0 for none.                                   | `0`       | no       | no       |
 | `greenestHours`   | integer | How many of the hours with the least CO2 to pick per day, 0 for none.                               | `0`       | no       | no       |
+| `maxWaitDays`     | integer | Charge or wait: after how many days it says to charge in any case, 2 to 9.                          | `5`       | no       | no       |
 | `planBlockHours`  | integer | Hours after which a new plan starts.                                                                | `24`      | no       | yes      |
 | `planStartHour`   | integer | Hour of the day at which a plan starts, local time of the market.                                   | `0`       | no       | yes      |
 | `refreshInterval` | integer | Minutes between two requests, at least 15.                                                          | `30`      | no       | yes      |
@@ -50,7 +57,33 @@ CO2 is free for all days, with or without a key.
 
 The channel `price#spot` keeps the exchange price in every case.
 
-## Channels
+Taxes and charges often change on New Year's Day, and the forecast reaches past it.
+If you know the new amounts, enter them early: every hour from `changeFrom` on is worked out with `changeSurcharge` and `changeVat`.
+
+### Grid Charge by Time of Day
+
+For `own`, if your grid charge depends on the time of day.
+Take these amounts out of `surcharge`, they are added to it.
+All of them are per kWh and without VAT.
+
+| Name                                                                     | Description                                                              |
+|--------------------------------------------------------------------------|--------------------------------------------------------------------------|
+| `gridStandard`                                                           | Rate outside the times below.                                            |
+| `gridLow`, `gridLowTimes`                                                | Low rate and its times, e.g. `22:00-06:00`. Several are separated by a comma. |
+| `gridPeak`, `gridPeakTimes`                                              | Peak rate and its times. Leave them out if there is none.                |
+| `gridLowOnWeekends`                                                      | `true` if Saturday and Sunday cost the low rate all day.                 |
+| `gridWinterFrom`, `gridWinterTo`                                         | First and last month with other rates, e.g. `11` and `3`.                |
+| `gridWinterStandard`, `gridWinterLow`, `gridWinterPeak`                  | The rates in those months.                                               |
+
+Times are the local time of the market, on the quarter hour.
+Public holidays count as ordinary days.
+Prices, windows and plans all include the charge, so a cheap night rate can make other hours the best ones.
+
+```java
+Thing energypriceforecast:forecast:home [ market="DE", prices="own", surcharge=0.05, vat=19, gridStandard=0.08, gridLow=0.01, gridLowTimes="22:00-06:00", gridPeak=0.13, gridPeakTimes="17:15-20:45" ]
+```
+
+## Channels of `forecast`
 
 ### Group `price`
 
@@ -105,6 +138,28 @@ The plan stays put while the forecast changes, so a device gets the number of ho
 Once all prices of the day are published, the hours still to come are picked once more.
 The plan survives a restart of openHAB.
 
+### Group `charge-or-wait`
+
+Should the car charge in the next 24 hours, or is a cheaper window worth waiting for?
+It compares windows of `windowHours` hours.
+How sure that is comes from a year of forecasts checked against the real prices.
+
+| Channel     | Type                 | Description                                                                                          |
+|-------------|----------------------|------------------------------------------------------------------------------------------------------|
+| `advice`    | String               | `CHARGE_SOON` or `WAIT`.                                                                             |
+| `active`    | Switch               | ON while the advice is to charge and its window lasts.                                               |
+| `start`     | DateTime             | Start of the window it names.                                                                        |
+| `end`       | DateTime             | End of that window.                                                                                  |
+| `average`   | Number:EnergyPrice   | Average price in that window.                                                                        |
+| `certainty` | Number:Dimensionless | In how many similar cases waiting was cheaper in the end.                                            |
+| `saving`    | Number:EnergyPrice   | What waiting brought per kWh on average in similar cases. That is less than the forecast promises.   |
+| `deadline`  | DateTime             | When the waiting ends at the latest.                                                                 |
+| `reason`    | String               | Why it says to charge: `CHEAPER_NOW`, `NOT_SURE_ENOUGH`, `DEADLINE` or `ADVICE_KEPT`. (advanced)     |
+
+An advice to charge stays until its window is over, so a charger is not switched off half-way.
+The binding does not know whether the car is full. After the window it starts to compare again.
+All channels are undefined while the server sends no figures for it.
+
 ### Group `combined`
 
 | Channel | Type                 | Description                                                                                   |
@@ -120,6 +175,18 @@ Measured on the exchange price over the last 30 days.
 | `mean-error`     | Number:EnergyPrice   | Average error per hour.                                      |
 | `tomorrow-error` | Number:EnergyPrice   | Average error per hour for the first forecast day.           |
 | `cheaper-day`    | Number:Dimensionless | How often the forecast named the cheaper of two days.        |
+
+## Channels of `news`
+
+The newest message from energypriceforecast.eu, such as new markets or outages, in the language of openHAB.
+It is checked every three hours.
+
+| Channel   | Type     | Description          |
+|-----------|----------|----------------------|
+| `title`   | String   | Title                |
+| `summary` | String   | Text in a few lines. |
+| `date`    | DateTime | Day of the message.  |
+| `link`    | String   | Where to read more.  |
 
 ## Rule Actions
 
@@ -171,6 +238,7 @@ Items { Price, Price_Low, Price_High, CO2 : strategy = forecast, everyChange }
 
 ```java
 Thing energypriceforecast:forecast:home "Electricity Price" [ market="DE", prices="own", surcharge=0.1659, vat=19 ]
+Thing energypriceforecast:news:news "News"
 ```
 
 `energypriceforecast.items`:
@@ -181,6 +249,8 @@ Number:EnergyPrice Price_Low "Low [%.4f %unit%]" { channel="energypriceforecast:
 Number:EnergyPrice Price_High "High [%.4f %unit%]" { channel="energypriceforecast:forecast:home:price#high" }
 Number:EmissionIntensity CO2 "CO2 [%.0f %unit%]" { channel="energypriceforecast:forecast:home:co2#current" }
 Switch Boiler_Hours "Cheapest Hours" { channel="energypriceforecast:forecast:home:cheapest-hours#active" }
+String Charge_Advice "Charge or Wait" { channel="energypriceforecast:forecast:home:charge-or-wait#advice" }
+String News "News" { channel="energypriceforecast:news:news:title" }
 ```
 
 `energypriceforecast.rules`:

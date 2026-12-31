@@ -22,6 +22,7 @@ import org.openhab.binding.energypriceforecast.internal.model.Forecast;
 import org.openhab.binding.energypriceforecast.internal.model.Forecast.Quality;
 import org.openhab.binding.energypriceforecast.internal.model.Forecast.Source;
 import org.openhab.binding.energypriceforecast.internal.model.Slot;
+import org.openhab.binding.energypriceforecast.internal.model.WaitTable;
 import org.openhab.binding.energypriceforecast.internal.model.Window;
 
 import com.google.gson.Gson;
@@ -56,7 +57,8 @@ public class ForecastParser {
             throw unreadable();
         }
         return new Forecast(zone(response.timezone), currency, prices, slots(series.co2), window(price),
-                window(response.co2), score(response.combined), quality(response), source(response));
+                window(response.co2), score(response.combined), quality(response), waitTable(response.waitOrCharge),
+                source(response));
     }
 
     private static ApiException unreadable() {
@@ -119,17 +121,52 @@ public class ForecastParser {
                 cheaperDay == null ? null : cheaperDay.share);
     }
 
+    /**
+     * @return null if the API sent no table or one with a hole. Half a table would give wrong advice.
+     */
+    private static @Nullable WaitTable waitTable(SummaryResponse.@Nullable WaitOrCharge table) {
+        String unit = table == null ? null : table.unit;
+        Double minimum = table == null ? null : table.minimumHitRate;
+        List<SummaryResponse.@Nullable View> views = table == null ? null : table.views;
+        if (table == null || !table.available || unit == null || minimum == null || views == null) {
+            return null;
+        }
+        List<WaitTable.View> found = new ArrayList<>();
+        for (SummaryResponse.View view : views) {
+            Double fromHours = view == null ? null : view.fromHours;
+            List<SummaryResponse.@Nullable Step> steps = view == null ? null : view.steps;
+            if (fromHours == null || steps == null) {
+                return null;
+            }
+            List<WaitTable.Step> foundSteps = new ArrayList<>();
+            for (SummaryResponse.Step step : steps) {
+                Double from = step == null ? null : step.from;
+                Double hitRate = step == null ? null : step.hitRate;
+                Double meanSaving = step == null ? null : step.meanSaving;
+                if (from == null || hitRate == null || meanSaving == null) {
+                    return null;
+                }
+                foundSteps.add(new WaitTable.Step(from, hitRate, meanSaving));
+            }
+            found.add(new WaitTable.View(fromHours, List.copyOf(foundSteps)));
+        }
+        WaitTable result = new WaitTable(unit, minimum, List.copyOf(found));
+        return result.isComplete() ? result : null;
+    }
+
     private static Source source(SummaryResponse response) {
         SummaryResponse.Sources sources = response.source;
         SummaryResponse.PriceSource price = sources == null ? null : sources.price;
         SummaryResponse.DayAhead dayAhead = price == null ? null : price.dayAhead;
         SummaryResponse.SpikeHint hint = price == null ? null : price.spikeHint;
         SummaryResponse.Meta meta = response.meta;
+        SummaryResponse.Assumptions assumptions = response.assumptions;
         String plan = meta == null ? null : meta.plan;
         String keyState = meta == null ? null : meta.apiKeyState;
         return new Source(instant(price == null ? null : price.issuedAt),
                 instant(price == null ? null : price.publishedUntil), dayAhead == null ? null : dayAhead.attribution,
-                price != null && price.stale ? price.notice : null, hint != null && "ok".equals(hint.status),
+                price != null && price.stale ? price.notice : null,
+                assumptions == null ? null : assumptions.vatPercent, hint != null && "ok".equals(hint.status),
                 meta == null ? 0 : meta.allowedHours, plan == null ? "" : plan, keyState == null ? "" : keyState);
     }
 

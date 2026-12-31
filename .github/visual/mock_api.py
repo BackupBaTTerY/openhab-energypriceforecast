@@ -8,6 +8,10 @@ from zoneinfo import ZoneInfo
 
 T = json.loads((Path(__file__).parent / "templates.json").read_text(encoding="utf-8"))
 NEW_ONLY = {"EE", "LV", "LT", "IE"}
+# Invented, in the shape of the figures for "charge or wait".
+RATES = {"available": True, "unit": "EUR/kWh", "minimum_hit_rate": .75, "views": [{"from_hours": 0, "steps": [
+    {"forecast_saving_from": a, "hit_rate": b, "mean_saving": c} for a, b, c in ((0, .5, -.002), (.02, .7, .009), (.04, .85, .026))]}]}
+NEWS = {"schema": 1, "items": [{"date": "2026-12-15", "title": "Erfundene Meldung", "summary": "Nur für die Prüfung.", "url": "https://example.org"}]}
 ZONES = {"EE": "Europe/Tallinn", "NO2": "Europe/Oslo", "FI": "Europe/Helsinki"}
 iso = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -72,7 +76,7 @@ def answer(version, kind, market, hours, key):
         if version == "v2":
             d["source"]["limited_from"] = iso(midnight + timedelta(days=6)) if market == "NO2" else None
     else:
-        pass
+        d["wait_or_charge"] = RATES
         d["series"] = {"price": entries, "co2": co2}
         n = 16
         for block, rows, size in ((d["price"], entries, n), (d["co2"], co2, n // 4)):
@@ -88,6 +92,9 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path); q = {k: v[0] for k, v in parse_qs(u.query).items()}
         parts = u.path.strip("/").split("/")
+        if parts[0] == "updates":
+            print("news", parts[-1], flush=True)
+            return self.reply(200, NEWS)
         market = (q.get("country") or q.get("market") or "DE").upper()
         key = self.headers.get("X-API-Key") or self.headers.get("Authorization")
         code, body = 200, {}
@@ -96,6 +103,9 @@ class H(BaseHTTPRequestHandler):
         else:
             body = answer(parts[1], parts[-1], market, int(q.get("hours", q.get("horizon_hours", 48))), key)
         print(parts[1], parts[-1], market, q, "key" if key else "-", flush=True)
+        self.reply(code, body)
+
+    def reply(self, code, body):
         raw = json.dumps(body).encode()
         self.send_response(code); self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(raw))); self.end_headers(); self.wfile.write(raw)

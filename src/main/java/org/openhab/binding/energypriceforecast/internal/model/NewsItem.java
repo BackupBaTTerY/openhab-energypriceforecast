@@ -9,19 +9,16 @@
  */
 package org.openhab.binding.energypriceforecast.internal.model;
 
+import java.time.LocalDate;
+
 import org.eclipse.jdt.annotation.NonNullByDefault;
+import org.eclipse.jdt.annotation.Nullable;
 
 /**
- * The user's own tariff: (exchange price + surcharge) x (1 + VAT).
- *
- * @param surcharge everything the bill adds per kWh, without VAT
- * @param vatPercent VAT rate in percent
+ * One message from energypriceforecast.eu.
  *
  * @author Hendrik Soppa - Initial contribution
  */
 @NonNullByDefault
-public record PriceFormula(double surcharge, double vatPercent) {
-    public double apply(double spotPrice) {
-        return (spotPrice + surcharge) * (1 + vatPercent / 100);
-    }
+public record NewsItem(LocalDate date, String title, @Nullable String summary, @Nullable String link) {
 }

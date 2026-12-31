@@ -14,4 +14,14 @@ Number:Dimensionless Plan_Saving { channel="energypriceforecast:forecast:home:ch
 Number:Dimensionless Score { channel="energypriceforecast:forecast:home:combined#score" }
 Number:Dimensionless Cheaper_Day { channel="energypriceforecast:forecast:home:quality#cheaper-day" }
 Number:EnergyPrice Finland { channel="energypriceforecast:forecast:finland:price#current" }
+String Advice { channel="energypriceforecast:forecast:home:charge-or-wait#advice" }
+DateTime Advice_Start { channel="energypriceforecast:forecast:home:charge-or-wait#start" }
+Switch Advice_Active { channel="energypriceforecast:forecast:home:charge-or-wait#active" }
+Number:EnergyPrice Grid_Price { channel="energypriceforecast:forecast:grid:price#current" }
+Number:EnergyPrice Grid_Spot { channel="energypriceforecast:forecast:grid:price#spot" }
+DateTime Grid_Window { channel="energypriceforecast:forecast:grid:cheapest-window#start" }
+String News_Title { channel="energypriceforecast:news:news:title" }
+String News_Summary { channel="energypriceforecast:news:news:summary" }
+DateTime News_Date { channel="energypriceforecast:news:news:date" }
+String News_Link { channel="energypriceforecast:news:news:link" }
 String Rule_Result

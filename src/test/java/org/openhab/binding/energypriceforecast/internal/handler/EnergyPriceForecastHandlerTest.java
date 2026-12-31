@@ -190,6 +190,66 @@ class EnergyPriceForecastHandlerTest {
     }
 
     @Test
+    void theGridChargeOfTheHourCanMoveTheWindow() throws Exception {
+        // The cheapest window on the exchange starts at 01:00 local time. A charge on the night makes it another.
+        settings.putAll(Map.of("prices", "own", "gridPeak", 0.5, "gridPeakTimes", "22-6"));
+        start(ThingStatus.ONLINE, ThingStatusDetail.NONE);
+        assertNumber(0.688, PRICE_CURRENT);
+        assertNumber(0.188, PRICE_SPOT);
+        java.time.Instant begin = ((DateTimeType) Objects.requireNonNull(states.get("cheapest-window#start")))
+                .getInstant();
+        int hour = begin.atZone(java.time.ZoneId.of("Europe/Berlin")).getHour();
+        assertTrue(hour >= 6 && hour <= 18, () -> begin.toString());
+        handler.dispose();
+        settings.put("gridPeakTimes", "22 Uhr");
+        start(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR);
+    }
+
+    @Test
+    void newAmountsApplyFromTheirDay() throws Exception {
+        settings.putAll(Map.of("prices", "own", "surcharge", 0.1, "changeFrom", "2026-12-23", "changeSurcharge", 1));
+        start(ThingStatus.ONLINE, ThingStatusDetail.NONE);
+        assertNumber(0.288, PRICE_CURRENT);
+        now = Instant.parse("2026-12-22T23:00:00Z");
+        handler.tick();
+        assertNumber(((Number) Objects.requireNonNull(states.get(PRICE_SPOT))).doubleValue() + 1, PRICE_CURRENT);
+        handler.dispose();
+        settings.put("changeFrom", "1.1.2027");
+        start(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR);
+    }
+
+    @Test
+    void chargeOrWaitIsUndefinedWithoutFiguresAndSurvivesARestart() throws Exception {
+        start(ThingStatus.ONLINE, ThingStatusDetail.NONE);
+        assertEquals(UnDefType.UNDEF, states.get(WAIT_ADVICE));
+        assertEquals(UnDefType.UNDEF, states.get(WAIT_ACTIVE));
+        handler.dispose();
+
+        doAnswer(i -> new ForecastParser().parse(TestData.summaryWithTable())).when(api).fetch(any(), anyBoolean());
+        states.clear();
+        clearInvocations(callback);
+        handler = create();
+        start(ThingStatus.ONLINE, ThingStatusDetail.NONE);
+        assertEquals("WAIT", String.valueOf(states.get(WAIT_ADVICE)));
+        assertEquals(new DateTimeType(Instant.parse("2026-12-24T00:00:00Z")), states.get(WAIT_START));
+        assertEquals("81 %", String.valueOf(states.get(WAIT_CERTAINTY)));
+        assertNumber(0.0259, WAIT_SAVING);
+        assertEquals(OnOffType.OFF, states.get(WAIT_ACTIVE));
+        assertEquals(UnDefType.UNDEF, states.get(WAIT_REASON));
+        State deadline = states.get(WAIT_DEADLINE);
+        assertEquals(new DateTimeType(Instant.parse("2026-12-27T21:14:00Z")), deadline);
+        handler.dispose();
+
+        // An hour later in a new session: the patience still counts from the first time.
+        now = now.plusSeconds(3600);
+        states.clear();
+        clearInvocations(callback);
+        handler = create();
+        start(ThingStatus.ONLINE, ThingStatusDetail.NONE);
+        assertEquals(deadline, states.get(WAIT_DEADLINE));
+    }
+
+    @Test
     void theEstimateIsASecondRequest() throws Exception {
         settings.putAll(Map.of("prices", "estimate", "postalCode", "10115"));
         start(ThingStatus.ONLINE, ThingStatusDetail.NONE);
@@ -215,7 +275,7 @@ class EnergyPriceForecastHandlerTest {
 
         // After the restart other hours would be cheaper, but the plan of the day stays.
         Forecast forecast = new ForecastParser().parse(TestData.summary());
-        doReturn(forecast.with(new org.openhab.binding.energypriceforecast.internal.model.PriceFormula(1, 0)))
+        doReturn(forecast.with(new org.openhab.binding.energypriceforecast.internal.model.Tariff(1, 0, null, null)))
                 .when(api).fetch(any(), anyBoolean());
         states.clear();
         clearInvocations(callback);

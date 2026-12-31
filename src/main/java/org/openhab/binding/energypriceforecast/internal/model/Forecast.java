@@ -24,7 +24,8 @@ import org.eclipse.jdt.annotation.Nullable;
  */
 @NonNullByDefault
 public record Forecast(ZoneId zone, String currency, List<Slot> prices, List<Slot> co2, @Nullable Window cheapest,
-        @Nullable Window greenest, @Nullable Double score, Quality quality, Source source) {
+        @Nullable Window greenest, @Nullable Double score, Quality quality, @Nullable WaitTable waitTable,
+        Source source) {
 
     /**
      * How well the forecast did lately, always measured on the exchange price.
@@ -36,27 +37,35 @@ public record Forecast(ZoneId zone, String currency, List<Slot> prices, List<Slo
      * Where the values come from and what this installation may see.
      *
      * @param notice what the user should know, e.g. that the forecast is old
+     * @param vatPercent VAT rate inside the API's estimate of the household price, null for exchange prices
      * @param spikeHint true if a missing mark means "no spike expected" rather than "not known"
      */
     public record Source(@Nullable Instant issued, @Nullable Instant publishedUntil, @Nullable String attribution,
-            @Nullable String notice, boolean spikeHint, int allowedHours, String plan, String apiKeyState) {
+            @Nullable String notice, @Nullable Double vatPercent, boolean spikeHint, int allowedHours, String plan, String apiKeyState) {
     }
 
     /**
-     * @return the same forecast with every price put through the formula; the quality figures stay as they are
+     * @return the same forecast with every price put through the tariff; the quality figures stay as they are
      */
-    public Forecast with(PriceFormula formula) {
+    public Forecast with(Tariff tariff) {
         List<Slot> shown = prices.stream()
-                .map(slot -> new Slot(slot.start(), slot.end(), formula.apply(slot.value()), apply(formula, slot.low()),
-                        apply(formula, slot.high()), slot.published(), slot.spikePossible()))
+                .map(slot -> new Slot(slot.start(), slot.end(), price(tariff, slot, slot.value()),
+                        optionalPrice(tariff, slot, slot.low()), optionalPrice(tariff, slot, slot.high()),
+                        slot.published(), slot.spikePossible()))
                 .toList();
         Window window = cheapest;
         Window shownWindow = window == null ? null
-                : new Window(window.start(), window.end(), formula.apply(window.average()));
-        return new Forecast(zone, currency, shown, co2, shownWindow, greenest, score, quality, source);
+                : new Window(window.start(), window.end(),
+                        tariff.price(window.average(), window.start(), window.end(), zone));
+        return new Forecast(zone, currency, shown, co2, shownWindow, greenest, score, quality, waitTable,
+                source);
     }
 
-    private static @Nullable Double apply(PriceFormula formula, @Nullable Double value) {
-        return value == null ? null : formula.apply(value);
+    private double price(Tariff tariff, Slot slot, double spotPrice) {
+        return tariff.price(spotPrice, slot.start(), slot.end(), zone);
+    }
+
+    private @Nullable Double optionalPrice(Tariff tariff, Slot slot, @Nullable Double spotPrice) {
+        return spotPrice == null ? null : price(tariff, slot, spotPrice);
     }
 }

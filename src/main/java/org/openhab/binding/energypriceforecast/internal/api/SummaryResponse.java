@@ -44,6 +44,11 @@ class SummaryResponse {
     AccuracyByDay accuracyByDay;
     @Nullable
     Sources source;
+    @SerializedName("wait_or_charge")
+    @Nullable
+    WaitOrCharge waitOrCharge;
+    @Nullable
+    Assumptions assumptions;
     @Nullable
     Series series;
 
@@ -143,6 +148,43 @@ class SummaryResponse {
     static class SpikeHint {
         @Nullable
         String status;
+    }
+
+    static class Assumptions {
+        @SerializedName("vat_percent")
+        @Nullable
+        Double vatPercent;
+    }
+
+    static class WaitOrCharge {
+        boolean available;
+        @Nullable
+        String unit;
+        @SerializedName("minimum_hit_rate")
+        @Nullable
+        Double minimumHitRate;
+        @Nullable
+        List<@Nullable View> views;
+    }
+
+    static class View {
+        @SerializedName("from_hours")
+        @Nullable
+        Double fromHours;
+        @Nullable
+        List<@Nullable Step> steps;
+    }
+
+    static class Step {
+        @SerializedName("forecast_saving_from")
+        @Nullable
+        Double from;
+        @SerializedName("hit_rate")
+        @Nullable
+        Double hitRate;
+        @SerializedName("mean_saving")
+        @Nullable
+        Double meanSaving;
     }
 
     static class Series {

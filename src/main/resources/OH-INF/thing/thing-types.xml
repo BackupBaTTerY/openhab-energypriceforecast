@@ -33,6 +33,10 @@
 			<channel-group id="greenest-hours" typeId="co2-plan-group">
 				<label>Cleanest Hours</label>
 			</channel-group>
+			<channel-group id="charge-or-wait" typeId="charge-or-wait-group">
+				<label>Charge or Wait</label>
+				<description>Charge in the next 24 hours, or wait for a cheaper window. Undefined while the server sends no figures for it.</description>
+			</channel-group>
 			<channel-group id="combined" typeId="combined-group">
 				<label>Price and CO2 Together</label>
 			</channel-group>
@@ -48,6 +52,11 @@
 			</parameter-group>
 			<parameter-group name="tariff">
 				<label>Your Tariff</label>
+			</parameter-group>
+			<parameter-group name="grid">
+				<label>Grid Charge by Time of Day</label>
+				<description>Only for the own tariff, and only if your grid charge changes during the day.</description>
+				<advanced>true</advanced>
 			</parameter-group>
 			<parameter-group name="plans">
 				<label>Windows and Plans</label>
@@ -141,6 +150,85 @@
 				</options>
 				<limitToOptions>true</limitToOptions>
 			</parameter>
+			<parameter name="changeFrom" type="text" groupName="tariff">
+				<context>date</context>
+				<label>Tariff Changes On</label>
+				<description>For the own tariff: the first day new amounts apply, e.g. 2027-01-01. Hours from that day on use the two values below.</description>
+				<advanced>true</advanced>
+			</parameter>
+			<parameter name="changeSurcharge" type="decimal" groupName="tariff">
+				<label>Surcharge per kWh From Then On</label>
+				<description>Without VAT, like the surcharge above.</description>
+				<default>0</default>
+				<advanced>true</advanced>
+			</parameter>
+			<parameter name="changeVat" type="decimal" groupName="tariff" min="0" max="100">
+				<label>VAT From Then On</label>
+				<description>VAT rate in percent.</description>
+				<default>0</default>
+				<advanced>true</advanced>
+			</parameter>
+			<parameter name="gridStandard" type="decimal" groupName="grid">
+				<label>Standard Rate</label>
+				<description>Grid charge per kWh outside the low and the peak times, without VAT. Leave it out of the surcharge then.</description>
+				<default>0</default>
+				<advanced>true</advanced>
+			</parameter>
+			<parameter name="gridLow" type="decimal" groupName="grid">
+				<label>Low Rate</label>
+				<description>Grid charge per kWh in the low times, without VAT.</description>
+				<default>0</default>
+				<advanced>true</advanced>
+			</parameter>
+			<parameter name="gridLowTimes" type="text" groupName="grid">
+				<label>Low Times</label>
+				<description>Local time of the market, e.g. 22:00-06:00. Separate several with a comma.</description>
+				<advanced>true</advanced>
+			</parameter>
+			<parameter name="gridPeak" type="decimal" groupName="grid">
+				<label>Peak Rate</label>
+				<description>Grid charge per kWh in the peak times, without VAT.</description>
+				<default>0</default>
+				<advanced>true</advanced>
+			</parameter>
+			<parameter name="gridPeakTimes" type="text" groupName="grid">
+				<label>Peak Times</label>
+				<description>Leave it empty if there is no peak rate.</description>
+				<advanced>true</advanced>
+			</parameter>
+			<parameter name="gridLowOnWeekends" type="boolean" groupName="grid">
+				<label>Low Rate All Weekend</label>
+				<description>Saturday and Sunday cost the low rate all day.</description>
+				<default>false</default>
+				<advanced>true</advanced>
+			</parameter>
+			<parameter name="gridWinterFrom" type="integer" groupName="grid" min="0" max="12">
+				<label>Winter Rates From Month</label>
+				<description>First month with other rates, e.g. 11. 0 if the rates are the same all year.</description>
+				<default>0</default>
+				<advanced>true</advanced>
+			</parameter>
+			<parameter name="gridWinterTo" type="integer" groupName="grid" min="0" max="12">
+				<label>Winter Rates to Month</label>
+				<description>Last month with these rates, e.g. 3.</description>
+				<default>0</default>
+				<advanced>true</advanced>
+			</parameter>
+			<parameter name="gridWinterStandard" type="decimal" groupName="grid">
+				<label>Standard Rate in Winter</label>
+				<default>0</default>
+				<advanced>true</advanced>
+			</parameter>
+			<parameter name="gridWinterLow" type="decimal" groupName="grid">
+				<label>Low Rate in Winter</label>
+				<default>0</default>
+				<advanced>true</advanced>
+			</parameter>
+			<parameter name="gridWinterPeak" type="decimal" groupName="grid">
+				<label>Peak Rate in Winter</label>
+				<default>0</default>
+				<advanced>true</advanced>
+			</parameter>
 			<parameter name="windowHours" type="integer" groupName="plans" min="1" max="24">
 				<label>Window Length</label>
 				<description>Hours the cheapest and the greenest window last, for appliances that run without a break.</description>
@@ -161,6 +249,11 @@
 				<description>How many of the hours with the least CO2 to pick per day. 0 switches it off.</description>
 				<default>0</default>
 			</parameter>
+			<parameter name="maxWaitDays" type="integer" groupName="plans" min="2" max="9">
+				<label>Wait at Most</label>
+				<description>Charge or wait: after how many days it says to charge even if a cheaper window is in sight. It compares windows of the length set above.</description>
+				<default>5</default>
+			</parameter>
 			<parameter name="planBlockHours" type="integer" groupName="plans" min="1" max="48">
 				<label>Plan Repeats Every</label>
 				<description>Hours after which a new plan starts. 24 is once a day.</description>
@@ -180,6 +273,25 @@
 				<advanced>true</advanced>
 			</parameter>
 		</config-description>
+	</thing-type>
+
+	<thing-type id="news">
+		<label>News from energypriceforecast.eu</label>
+		<description>The newest message from energypriceforecast.eu, such as new markets or outages, in the language of openHAB.</description>
+		<category>WebService</category>
+
+		<channels>
+			<channel id="title" typeId="text">
+				<label>Title</label>
+			</channel>
+			<channel id="summary" typeId="text">
+				<label>Summary</label>
+			</channel>
+			<channel id="date" typeId="date"/>
+			<channel id="link" typeId="text">
+				<label>Link</label>
+			</channel>
+		</channels>
 	</thing-type>
 
 </thing:thing-descriptions>

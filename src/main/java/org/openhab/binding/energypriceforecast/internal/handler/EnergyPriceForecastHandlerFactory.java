@@ -18,6 +18,8 @@ import java.time.Duration;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.energypriceforecast.internal.api.ApiClient;
+import org.openhab.binding.energypriceforecast.internal.api.NewsClient;
+import org.openhab.core.i18n.LocaleProvider;
 import org.openhab.core.storage.StorageService;
 import org.openhab.core.thing.Thing;
 import org.openhab.core.thing.ThingTypeUID;
@@ -29,7 +31,7 @@ import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
 
 /**
- * Creates the handler of a forecast Thing.
+ * Creates the handlers of both Things.
  *
  * @author Hendrik Soppa - Initial contribution
  */
@@ -38,24 +40,32 @@ import org.osgi.service.component.annotations.Reference;
 public class EnergyPriceForecastHandlerFactory extends BaseThingHandlerFactory {
     private final ApiClient apiClient;
     private final PlanStore planStore;
+    private final NewsClient newsClient;
+    private final LocaleProvider localeProvider;
 
     @Activate
-    public EnergyPriceForecastHandlerFactory(final @Reference StorageService storageService) {
-        apiClient = new ApiClient(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15))
-                .followRedirects(HttpClient.Redirect.NORMAL).build());
+    public EnergyPriceForecastHandlerFactory(final @Reference StorageService storageService,
+            final @Reference LocaleProvider localeProvider) {
+        HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15))
+                .followRedirects(HttpClient.Redirect.NORMAL).build();
+        apiClient = new ApiClient(httpClient);
+        newsClient = new NewsClient(httpClient);
+        this.localeProvider = localeProvider;
         planStore = new PlanStore(storageService.getStorage("binding.energypriceforecast.plans",
                 EnergyPriceForecastHandlerFactory.class.getClassLoader()));
     }
 
     @Override
     public boolean supportsThingType(ThingTypeUID thingTypeUID) {
-        return THING_TYPE_FORECAST.equals(thingTypeUID);
+        return THING_TYPE_FORECAST.equals(thingTypeUID) || THING_TYPE_NEWS.equals(thingTypeUID);
     }
 
     @Override
     protected @Nullable ThingHandler createHandler(Thing thing) {
-        return THING_TYPE_FORECAST.equals(thing.getThingTypeUID())
-                ? new EnergyPriceForecastHandler(thing, apiClient, planStore, Clock.systemUTC())
+        if (THING_TYPE_FORECAST.equals(thing.getThingTypeUID())) {
+            return new EnergyPriceForecastHandler(thing, apiClient, planStore, Clock.systemUTC());
+        }
+        return THING_TYPE_NEWS.equals(thing.getThingTypeUID()) ? new NewsHandler(thing, newsClient, localeProvider)
                 : null;
     }
 }

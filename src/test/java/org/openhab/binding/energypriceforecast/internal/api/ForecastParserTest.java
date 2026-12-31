@@ -19,7 +19,8 @@ import org.junit.jupiter.api.Test;
 import org.openhab.binding.energypriceforecast.internal.EnergyPriceForecastConfiguration;
 import org.openhab.binding.energypriceforecast.internal.TestData;
 import org.openhab.binding.energypriceforecast.internal.model.Forecast;
-import org.openhab.binding.energypriceforecast.internal.model.PriceFormula;
+import org.openhab.binding.energypriceforecast.internal.model.Tariff;
+import org.openhab.binding.energypriceforecast.internal.model.WaitTable;
 import org.openhab.binding.energypriceforecast.internal.model.Slot;
 
 /**
@@ -63,13 +64,28 @@ class ForecastParserTest {
     @Test
     void theFormulaChangesPricesButNotTheQuality() throws ApiException {
         Forecast spot = parser.parse(TestData.summary());
-        Forecast own = spot.with(new PriceFormula(0.1659, 19));
+        Forecast own = spot.with(new Tariff(0.1659, 19, null, null));
         assertEquals((0.188 + 0.1659) * 1.19, own.prices().get(0).value(), 1e-9);
         assertNull(own.prices().get(0).low());
         assertEquals((0.104942 + 0.1659) * 1.19, Objects.requireNonNull(own.prices().get(125).low()), 1e-9);
         assertEquals((0.0283 + 0.1659) * 1.19, Objects.requireNonNull(own.cheapest()).average(), 1e-9);
         assertEquals(spot.quality(), own.quality());
         assertEquals(spot.co2(), own.co2());
+    }
+
+    @Test
+    void halfATableForChargeOrWaitIsNoTable() throws ApiException {
+        assertNull(parser.parse(TestData.summary()).waitTable());
+        WaitTable table = Objects.requireNonNull(parser.parse(TestData.summaryWithTable()).waitTable());
+        assertEquals("EUR/kWh", table.unit());
+        assertEquals(0.75, table.minimumHitRate());
+        assertEquals(new WaitTable.Step(0.02, 0.81, 0.0259), table.lookUp(48, 0.05));
+        for (String field : new String[] { "minimum_hit_rate", "from_hours", "hit_rate", "unit\": \"EUR/kWh\", \"mini" }) {
+            assertNull(parser.parse(TestData.summaryWithTable().replace("\"" + field, "\"x_" + field)).waitTable(),
+                    field);
+        }
+        assertNull(parser.parse(TestData.summaryWithTable().replace("\"available\": true, \"unit", "\"available\": false, \"unit"))
+                .waitTable());
     }
 
     @Test

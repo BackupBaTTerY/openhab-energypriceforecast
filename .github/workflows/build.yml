@@ -63,7 +63,7 @@ jobs:
           docker pull -q "openhab/openhab:${{ matrix.openhab }}-debian" &
           (pip install -q playwright && playwright install --with-deps chromium > /dev/null) &
           wait %2 %3
-          docker create --name openhab --network host -e EXTRA_JAVA_OPTS="-Denergypriceforecast.url=http://127.0.0.1:9000" -v "$PWD/addons:/openhab/addons" "openhab/openhab:${{ matrix.openhab }}-debian"
+          docker create --name openhab --network host -e EXTRA_JAVA_OPTS="-Denergypriceforecast.url=http://127.0.0.1:9000 -Denergypriceforecast.site=http://127.0.0.1:9000" -v "$PWD/addons:/openhab/addons" "openhab/openhab:${{ matrix.openhab }}-debian"
           mkdir conf; docker run --rm --entrypoint tar "openhab/openhab:${{ matrix.openhab }}-debian" -C /openhab/dist/conf -c . | tar -x -C conf
           cp -r .github/visual/conf/. conf/
           docker cp conf/. openhab:/openhab/conf/

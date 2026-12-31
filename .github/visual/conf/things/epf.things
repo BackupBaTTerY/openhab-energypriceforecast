@@ -1,3 +1,5 @@
 Thing energypriceforecast:forecast:home "Strompreis zu Hause" [ market="DE", apiKey="demo", prices="own", surcharge=0.1659, vat=19, expensiveHours=3, greenestHours=4 ]
+Thing energypriceforecast:forecast:grid "Netzentgelt nach Uhrzeit" [ market="DE", apiKey="demo", prices="own", surcharge=0.05, vat=19, gridStandard=0.08, gridLow=0.01, gridLowTimes="22:00-06:00", gridPeak=0.13, gridPeakTimes="17:15-20:45", changeFrom="2027-01-02", changeSurcharge=0.04, changeVat=19 ]
+Thing energypriceforecast:news:news "Neues"
 Thing energypriceforecast:forecast:finland "Finland" [ market="FI" ]
 Thing energypriceforecast:forecast:unfinished "Ohne Postleitzahl" [ market="DE", prices="estimate" ]
