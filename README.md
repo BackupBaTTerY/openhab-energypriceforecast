@@ -27,7 +27,7 @@ Add one `forecast` per market.
 | `surcharge`       | decimal | For `own`: everything your bill adds per kWh, without VAT.                                          | `0`       | no       | no       |
 | `vat`             | decimal | For `own`: the VAT rate in percent.                                                                 | `0`       | no       | no       |
 | `postalCode`      | text    | For `estimate`: needed in Germany, optional in the Netherlands.                                     | N/A       | no       | no       |
-| `changeFrom`     | text    | For `own`: the first day new amounts apply, e.g. `2027-01-01`, see [Prices](#prices).               | N/A       | no       | yes      |
+| `changeFrom`      | text    | For `own`: the first day new amounts apply, e.g. `2027-01-01`, see [Prices](#prices).               | N/A       | no       | yes      |
 | `changeSurcharge` | decimal | For `own`: the surcharge from that day on.                                                          | `0`       | no       | yes      |
 | `changeVat`       | decimal | For `own`: the VAT rate from that day on.                                                           | `0`       | no       | yes      |
 | `grid...`         |         | Grid charge by time of day, see [Grid Charge by Time of Day](#grid-charge-by-time-of-day).          |           | no       | yes      |

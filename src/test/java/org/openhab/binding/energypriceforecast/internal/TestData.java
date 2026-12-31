@@ -37,7 +37,7 @@ public class TestData {
                 {"wait_or_charge": {"available": true, "unit": "EUR/kWh", "minimum_hit_rate": 0.75, "views": [
                 {"from_hours": 0, "steps": [
                 {"forecast_saving_from": 0, "hit_rate": 0.47, "mean_saving": -0.0024},
-                {"forecast_saving_from": 0.02, "hit_rate": 0.81, "mean_saving": 0.0259}]}]},""");
+                {"forecast_saving_from": 0.005, "hit_rate": 0.81, "mean_saving": 0.0259}]}]},""");
     }
 
     public static String read(String name) {

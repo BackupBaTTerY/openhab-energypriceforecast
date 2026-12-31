@@ -64,6 +64,13 @@ seen, spot = (float(items[n].split()[0]) for n in ("Grid_Price", "Grid_Spot"))
 if min(abs(m - x) for x in (0, 360, 1035, 1245, 1320, 1440)) > 3:
     expected = (spot + (0.05 if local.date().isoformat() < "2027-01-02" else 0.04) + rate) * 1.19
     check("Netzentgelt der Uhrzeit", abs(seen - expected) < 1e-5, (seen, round(expected, 6)))
+# Settings changed in the interface have to take effect without a restart.
+made = "energypriceforecast:forecast:made"
+state = lambda: call("GET", f"/rest/things/{made}")["statusInfo"]
+call("POST", "/rest/things", {"UID": made, "thingTypeUID": "energypriceforecast:forecast", "label": "Von Hand", "configuration": {"market": "DE", "prices": "own", "gridPeak": 0.1, "gridPeakTimes": "17 Uhr"}})
+check("falsche Uhrzeit erklärt", wait("Status", 30, lambda: "22:00-06:00" in str(state().get("description"))), state())
+call("PUT", f"/rest/things/{made}/config", {"gridPeakTimes": "17:00-20:00"})
+check("Einstellung geändert, online", wait("Status", 40, lambda: state()["status"] == "ONLINE"), state())
 now = datetime.now(timezone.utc)
 q = f"?starttime={now:%Y-%m-%dT%H:%M:%SZ}&endtime={now + timedelta(days=11):%Y-%m-%dT%H:%M:%SZ}&serviceId=inmemory"
 for n, least in (("Price", 800), ("Price_Low", 800), ("Price_High", 800), ("CO2", 200)):

@@ -79,7 +79,7 @@ class ForecastParserTest {
         WaitTable table = Objects.requireNonNull(parser.parse(TestData.summaryWithTable()).waitTable());
         assertEquals("EUR/kWh", table.unit());
         assertEquals(0.75, table.minimumHitRate());
-        assertEquals(new WaitTable.Step(0.02, 0.81, 0.0259), table.lookUp(48, 0.05));
+        assertEquals(new WaitTable.Step(0.005, 0.81, 0.0259), table.lookUp(48, 0.05));
         for (String field : new String[] { "minimum_hit_rate", "from_hours", "hit_rate", "unit\": \"EUR/kWh\", \"mini" }) {
             assertNull(parser.parse(TestData.summaryWithTable().replace("\"" + field, "\"x_" + field)).waitTable(),
                     field);

@@ -202,6 +202,7 @@ class EnergyPriceForecastHandlerTest {
         assertTrue(hour >= 6 && hour <= 18, () -> begin.toString());
         handler.dispose();
         settings.put("gridPeakTimes", "22 Uhr");
+        handler = create();
         start(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR);
     }
 
@@ -215,6 +216,7 @@ class EnergyPriceForecastHandlerTest {
         assertNumber(((Number) Objects.requireNonNull(states.get(PRICE_SPOT))).doubleValue() + 1, PRICE_CURRENT);
         handler.dispose();
         settings.put("changeFrom", "1.1.2027");
+        handler = create();
         start(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR);
     }
 
