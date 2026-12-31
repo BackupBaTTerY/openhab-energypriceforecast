@@ -11,7 +11,6 @@ package org.openhab.binding.energypriceforecast.internal.handler;
 
 import static org.openhab.binding.energypriceforecast.internal.EnergyPriceForecastBindingConstants.*;
 
-import java.time.ZoneId;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -21,6 +20,7 @@ import org.openhab.binding.energypriceforecast.internal.api.ApiException;
 import org.openhab.binding.energypriceforecast.internal.api.NewsClient;
 import org.openhab.binding.energypriceforecast.internal.model.NewsItem;
 import org.openhab.core.i18n.LocaleProvider;
+import org.openhab.core.i18n.TimeZoneProvider;
 import org.openhab.core.library.types.DateTimeType;
 import org.openhab.core.library.types.StringType;
 import org.openhab.core.thing.ChannelUID;
@@ -47,13 +47,16 @@ public class NewsHandler extends BaseThingHandler {
     private final Logger logger = LoggerFactory.getLogger(NewsHandler.class);
     private final NewsClient newsClient;
     private final LocaleProvider localeProvider;
+    private final TimeZoneProvider timeZoneProvider;
     private @Nullable ScheduledFuture<?> job;
     private volatile @Nullable NewsItem last;
 
-    public NewsHandler(Thing thing, NewsClient newsClient, LocaleProvider localeProvider) {
+    public NewsHandler(Thing thing, NewsClient newsClient, LocaleProvider localeProvider,
+            TimeZoneProvider timeZoneProvider) {
         super(thing);
         this.newsClient = newsClient;
         this.localeProvider = localeProvider;
+        this.timeZoneProvider = timeZoneProvider;
     }
 
     @Override
@@ -105,7 +108,7 @@ public class NewsHandler extends BaseThingHandler {
         updateState(NEWS_TITLE, text(news.title()));
         updateState(NEWS_SUMMARY, text(news.summary()));
         updateState(NEWS_LINK, text(news.link()));
-        updateState(NEWS_DATE, new DateTimeType(news.date().atStartOfDay(ZoneId.systemDefault())));
+        updateState(NEWS_DATE, new DateTimeType(news.date().atStartOfDay(timeZoneProvider.getTimeZone())));
     }
 
     private static State text(@Nullable String text) {

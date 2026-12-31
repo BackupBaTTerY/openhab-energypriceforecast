@@ -20,6 +20,7 @@ import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.energypriceforecast.internal.api.ApiClient;
 import org.openhab.binding.energypriceforecast.internal.api.NewsClient;
 import org.openhab.core.i18n.LocaleProvider;
+import org.openhab.core.i18n.TimeZoneProvider;
 import org.openhab.core.storage.StorageService;
 import org.openhab.core.thing.Thing;
 import org.openhab.core.thing.ThingTypeUID;
@@ -42,15 +43,17 @@ public class EnergyPriceForecastHandlerFactory extends BaseThingHandlerFactory {
     private final PlanStore planStore;
     private final NewsClient newsClient;
     private final LocaleProvider localeProvider;
+    private final TimeZoneProvider timeZoneProvider;
 
     @Activate
     public EnergyPriceForecastHandlerFactory(final @Reference StorageService storageService,
-            final @Reference LocaleProvider localeProvider) {
+            final @Reference LocaleProvider localeProvider, final @Reference TimeZoneProvider timeZoneProvider) {
         HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15))
                 .followRedirects(HttpClient.Redirect.NORMAL).build();
         apiClient = new ApiClient(httpClient);
         newsClient = new NewsClient(httpClient);
         this.localeProvider = localeProvider;
+        this.timeZoneProvider = timeZoneProvider;
         planStore = new PlanStore(storageService.getStorage("binding.energypriceforecast.plans",
                 EnergyPriceForecastHandlerFactory.class.getClassLoader()));
     }
@@ -65,7 +68,8 @@ public class EnergyPriceForecastHandlerFactory extends BaseThingHandlerFactory {
         if (THING_TYPE_FORECAST.equals(thing.getThingTypeUID())) {
             return new EnergyPriceForecastHandler(thing, apiClient, planStore, Clock.systemUTC());
         }
-        return THING_TYPE_NEWS.equals(thing.getThingTypeUID()) ? new NewsHandler(thing, newsClient, localeProvider)
+        return THING_TYPE_NEWS.equals(thing.getThingTypeUID())
+                ? new NewsHandler(thing, newsClient, localeProvider, timeZoneProvider)
                 : null;
     }
 }

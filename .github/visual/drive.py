@@ -12,7 +12,7 @@ PASSWORD = "test-only-in-ci"
 BASIC = "Basic " + base64.b64encode(f"admin:{PASSWORD}".encode()).decode()
 
 def call(method, path, data=None):
-    h = {"Authorization": BASIC}
+    h = {"Authorization": BASIC, "Accept": "application/json, */*"}
     if data is not None: h["Content-Type"] = "application/json"
     with urllib.request.urlopen(urllib.request.Request(OH + path, None if data is None else json.dumps(data).encode(), h, method=method), timeout=30) as r:
         t = r.read().decode()
@@ -57,7 +57,7 @@ for n, s in items.items(): print("  ", n, "=", s)
 check("Währung", items["Price"].endswith("EUR/kWh"), items["Price"])
 for n in items: check("Wert " + n, items[n] not in ("NULL", "UNDEF"))
 check("Rat", items["Advice"] in ("WAIT", "CHARGE_SOON"), items["Advice"])
-check("Neues", items["News_Title"] == "Erfundene Meldung" and items["News_Date"].startswith("2026-12-15"), items["News_Date"])
+check("Neues", items["News_Title"] == "Erfundene Meldung" and items["News_Date"].startswith("2026-12-15T00:00"), items["News_Date"])
 local = datetime.now(__import__("zoneinfo").ZoneInfo("Europe/Berlin")); m = local.hour * 60 + local.minute
 rate = 0.01 if m >= 1320 or m < 360 else 0.13 if 1035 <= m < 1245 else 0.08
 seen, spot = (float(items[n].split()[0]) for n in ("Grid_Price", "Grid_Spot"))
