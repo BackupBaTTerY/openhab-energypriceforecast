@@ -1,7 +1,9 @@
 # Energy Price Forecast EU Binding
 
 This binding brings electricity prices and the CO2 intensity of the grid for 41 European bidding zones into openHAB.
-You get the published day-ahead prices, and after them a forecast up to nine days ahead.
+You get a forecast up to nine days ahead.
+In Germany and most neighbouring zones, Spain and Portugal, the published day-ahead prices come first.
+In the other zones every price is a forecast.
 With them come the cheapest hours, the hours with the least CO2 and figures on how well the forecast did lately.
 
 The data comes from [energypriceforecast.eu](https://energypriceforecast.eu).

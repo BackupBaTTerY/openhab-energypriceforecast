@@ -5,7 +5,7 @@
 
 	<type>binding</type>
 	<name>Energy Price Forecast EU Binding</name>
-	<description>Electricity prices and CO2 of the grid for 41 European bidding zones: published day-ahead prices and a forecast up to nine days ahead.</description>
+	<description>Electricity prices and CO2 of the grid for 41 European bidding zones: a forecast up to nine days ahead, in many zones after the published day-ahead prices.</description>
 	<connection>cloud</connection>
 	<countries>at,be,bg,ch,cz,de,dk,ee,es,fi,fr,gb,gr,hr,hu,ie,it,lt,lu,lv,nl,no,pl,pt,ro,se,si,sk</countries>
 
